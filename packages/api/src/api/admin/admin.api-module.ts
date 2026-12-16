@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
-import { AdminAuthController, AdminController } from './admin.controller';
+
+import { AdminAuthController } from './admin-auth.controller';
+import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { AdminRepository } from '../../models/classic-progress/admin.repository';
 import { createCustomRepositoryProvider } from '../../repository/custom-repository.helper';
@@ -10,6 +12,7 @@ import { CardApiModule } from '../card/card.api-module';
 import { SetApiModule } from '../set/set.api-module';
 import { PlayableCardApiModule } from '../playable-card/playable-card.api-module';
 import { HealthApiModule } from '../health/health.api-module';
+
 @Module({
   imports: [
     ClassicCatalogueModule,

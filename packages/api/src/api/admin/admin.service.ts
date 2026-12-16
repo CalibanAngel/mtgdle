@@ -12,6 +12,7 @@ import type {
   AdminOperation,
   AdminStatistics,
 } from '@mtgdle/shared-types';
+
 import { AdminRepository } from '../../models/classic-progress/admin.repository';
 import { ClassicCatalogueService } from '../../models/classic-catalogue/classic-catalogue.service';
 import { ScryfallBulkDataService } from '../../infrastructure/external/scryfall/bulk-data/scryfall-bulk-data.service';
@@ -27,6 +28,7 @@ import { AdminJobRequestDto, AdminRowsQueryDto } from './admin.dto';
 export class AdminService {
   private readonly logger = new Logger(AdminService.name);
   private readonly history: AdminJob[] = [];
+
   constructor(
     private readonly repository: AdminRepository,
     private readonly catalogue: ClassicCatalogueService,
@@ -37,31 +39,38 @@ export class AdminService {
     private readonly playable: PlayableCardApiService,
     private readonly healthService: HealthApiService,
   ) {}
+
   tables() {
     return this.repository.tables();
   }
+
   rows(table: string, query: AdminRowsQueryDto) {
     return this.repository.rows(table, query);
   }
+
   row(table: string, key: string) {
     return this.repository.rowDetail(table, key);
   }
+
   async statistics(days: number): Promise<AdminStatistics> {
     const until = parisDay();
     const date = new Date(`${until}T12:00:00Z`);
     date.setUTCDate(date.getUTCDate() - days + 1);
     const since = date.toISOString().slice(0, 10);
+
     return {
       since,
       until,
       ...(await this.repository.statistics(since, until)),
     };
   }
+
   async health(): Promise<AdminHealth> {
     const results = await Promise.allSettled([
       this.healthService.isDatabaseAlive(),
       this.healthService.isScryfallAlive(),
     ]);
+
     return {
       database:
         results[0].status === 'fulfilled' &&
@@ -76,12 +85,15 @@ export class AdminService {
       checkedAt: new Date().toISOString(),
     };
   }
+
   jobs(): AdminJob[] {
     return this.history.map((job) => ({ ...job }));
   }
+
   start(input: AdminJobRequestDto): AdminJob {
     if (this.history.some((job) => job.status === 'running'))
       throw new ConflictException('Un traitement est déjà en cours.');
+
     if (input.operation === 'card:import' && !input.cardId)
       throw new BadRequestException('Un identifiant Scryfall est requis.');
     if (
@@ -89,6 +101,7 @@ export class AdminService {
       !input.names?.some((name) => name.trim())
     )
       throw new BadRequestException('Indique au moins un nom de carte.');
+
     const job: AdminJob = {
       id: randomUUID(),
       operation: input.operation,
@@ -98,15 +111,20 @@ export class AdminService {
       result: null,
       error: null,
     };
+
     this.history.unshift(job);
     if (this.history.length > 20) this.history.pop();
+
     setImmediate(() => {
       void this.run(job, input);
     });
+
     return { ...job };
   }
+
   private summary(value: unknown, depth = 0): string {
     if (Array.isArray(value)) return `${value.length} élément(s)`;
+
     if (value && typeof value === 'object')
       return depth > 2
         ? 'objet'
@@ -114,6 +132,7 @@ export class AdminService {
             .slice(0, 12)
             .map(([key, item]) => `${key}: ${this.summary(item, depth + 1)}`)
             .join(' · ');
+
     if (
       typeof value === 'string' ||
       typeof value === 'number' ||
@@ -123,8 +142,10 @@ export class AdminService {
       typeof value === 'function'
     )
       return String(value).slice(0, 300);
+
     return 'Terminé';
   }
+
   private async run(job: AdminJob, input: AdminJobRequestDto): Promise<void> {
     try {
       job.result = this.summary(
@@ -143,6 +164,7 @@ export class AdminService {
       job.finishedAt = new Date().toISOString();
     }
   }
+
   private execute(
     operation: AdminOperation,
     input: AdminJobRequestDto,
@@ -152,6 +174,7 @@ export class AdminService {
         return this.catalogue.prepare(true);
       case 'catalogue:prepare':
         return this.catalogue.prepare(false);
+
       case 'scryfall:download':
         return this.bulk.downloadDefaultCards();
       case 'scryfall:import':
@@ -162,6 +185,7 @@ export class AdminService {
         return this.cards.importAllFromScryfall(true);
       case 'card:import':
         return this.cards.createFromScryfallId(input.cardId!);
+
       case 'playable:automatic':
         return this.playable.insertAutomaticCards();
       case 'playable:manual':

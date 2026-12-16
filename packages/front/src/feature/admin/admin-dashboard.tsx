@@ -1,6 +1,8 @@
+import type { AdminHealth, AdminStatistics } from '@mtgdle/shared-types';
+
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { AdminHealth, AdminStatistics } from '@mtgdle/shared-types';
+
 import { adminRequest } from './admin-api';
 import { Notice, number, date } from './admin-common';
 
@@ -11,6 +13,7 @@ export function HealthPanel() {
     refetchInterval: 30000,
     retry: false,
   });
+
   return (
     <section className="admin-health" aria-label="État des services">
       {[
@@ -18,6 +21,7 @@ export function HealthPanel() {
         ['scryfall', 'Scryfall'],
       ].map(([key, label]) => {
         const status = health.data?.[key as 'database' | 'scryfall'];
+
         return (
           <div key={key}>
             <span
@@ -48,18 +52,21 @@ export function HealthPanel() {
 
 export function Statistics({ overview = false }: { overview?: boolean }) {
   const [period, setPeriod] = useState(30);
+
   const stats = useQuery({
     queryKey: ['admin', 'statistics', period],
     queryFn: () => adminRequest<AdminStatistics>(`statistics?days=${period}`),
     retry: false,
     refetchInterval: 60000,
   });
+
   const days = stats.data?.days || [];
   const sum = (
     key: 'sessions' | 'players' | 'won' | 'abandoned' | 'winningGuesses',
   ) => days.reduce((total, item) => total + item[key], 0);
   const won = sum('won');
   const players = sum('players');
+
   const metrics = [
     [
       'Joueurs ayant proposé',
@@ -82,8 +89,10 @@ export function Statistics({ overview = false }: { overview?: boolean }) {
       'Moyenne des parties gagnées',
     ],
   ];
+
   const chartDays = [...days].reverse();
   const maximum = Math.max(1, ...days.map((day) => day.sessions));
+
   return (
     <section className="admin-statistics">
       <div className="admin-section-heading">
@@ -111,6 +120,7 @@ export function Statistics({ overview = false }: { overview?: boolean }) {
         )}
       </div>
       <Notice error={stats.error} />
+
       <div className="admin-metrics" aria-busy={stats.isFetching}>
         {metrics.map(([label, value, help]) => (
           <article className="admin-metric" key={label}>
@@ -120,6 +130,7 @@ export function Statistics({ overview = false }: { overview?: boolean }) {
           </article>
         ))}
       </div>
+
       <div className="admin-panel">
         <div className="admin-section-heading">
           <div>

@@ -1,16 +1,19 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import type {
   AdminCardImage,
   AdminRow,
   AdminRows,
   AdminTable,
 } from '@mtgdle/shared-types';
+
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+
 import { adminRequest } from './admin-api';
 import { Notice, Dialog, cell, number } from './admin-common';
 
 function CardPreview({ image }: { image: AdminCardImage }) {
   const [unavailable, setUnavailable] = useState(false);
+
   return unavailable ? (
     <p>Image indisponible{image.name ? ` · ${image.name}` : ''}</p>
   ) : (
@@ -31,11 +34,13 @@ export default function DatabaseExplorer() {
   const [sort, setSort] = useState('');
   const [order, setOrder] = useState('ASC');
   const [key, setKey] = useState<string | null>(null);
+
   const tables = useQuery({
     queryKey: ['admin', 'tables'],
     queryFn: () => adminRequest<AdminTable[]>('database'),
     retry: false,
   });
+
   const selected = tables.data?.find((item) => item.name === table);
   const query = new URLSearchParams({
     page: String(page),
@@ -44,6 +49,7 @@ export default function DatabaseExplorer() {
     order,
     ...(sort ? { sort } : {}),
   });
+
   const rows = useQuery({
     queryKey: ['admin', 'rows', table, page, q, sort, order],
     queryFn: () =>
@@ -53,6 +59,7 @@ export default function DatabaseExplorer() {
     enabled: Boolean(selected),
     retry: false,
   });
+
   const detail = useQuery({
     queryKey: ['admin', 'row', table, key],
     queryFn: () =>
@@ -62,8 +69,10 @@ export default function DatabaseExplorer() {
     enabled: Boolean(key),
     retry: false,
   });
+
   const columns = rows.data?.columns || selected?.columns || [];
   const pages = Math.max(1, Math.ceil((rows.data?.total || 0) / 20));
+
   function selectTable(name: string) {
     setTable(name);
     setPage(1);
@@ -73,6 +82,7 @@ export default function DatabaseExplorer() {
     setOrder('ASC');
     setKey(null);
   }
+
   return (
     <>
       <p className="admin-intro">
@@ -94,6 +104,7 @@ export default function DatabaseExplorer() {
             ))}
           </select>
         </label>
+
         <aside className="admin-table-list" aria-label="Tables de la base">
           <div className="admin-eyebrow">TABLES AUTORISÉES</div>
           {tables.isPending && <p>Chargement…</p>}
@@ -111,6 +122,7 @@ export default function DatabaseExplorer() {
             </button>
           ))}
         </aside>
+
         <section className="admin-panel admin-table-panel">
           <div className="admin-section-heading">
             <div>
@@ -133,6 +145,7 @@ export default function DatabaseExplorer() {
             </button>
           </div>
           <Notice error={tables.error || rows.error} />
+
           <form
             className="admin-explorer-controls"
             onSubmit={(event) => {
@@ -191,6 +204,7 @@ export default function DatabaseExplorer() {
               </select>
             </label>
           </form>
+
           <div className="admin-table-scroll" aria-busy={rows.isFetching}>
             <table>
               <thead>
@@ -255,6 +269,7 @@ export default function DatabaseExplorer() {
               </tbody>
             </table>
           </div>
+
           {rows.isPending && (
             <p className="admin-empty" role="status">
               Chargement des lignes…
@@ -265,6 +280,7 @@ export default function DatabaseExplorer() {
               Aucune ligne ne correspond à cette recherche.
             </p>
           )}
+
           <div className="admin-pagination">
             <span>
               Page {page} sur {pages} · 20 lignes par page
@@ -286,6 +302,7 @@ export default function DatabaseExplorer() {
           </div>
         </section>
       </div>
+
       {key && (
         <Dialog
           title={`Détail · ${selected?.label || table}`}

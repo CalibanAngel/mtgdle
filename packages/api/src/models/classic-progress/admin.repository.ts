@@ -14,6 +14,7 @@ import type {
   AdminRows,
   AdminTable,
 } from '@mtgdle/shared-types';
+
 import { CardFaceEntity } from '../card/card-face/card-face.schema';
 import type { ClassicCard } from '../classic-catalogue/classic-card';
 import { CustomRepository } from '../../repository/custom-repository.decorator';
@@ -37,6 +38,7 @@ const tables = new Map([
 function cardImage(name: unknown, ...sources: unknown[]): AdminCardImage[] {
   for (const source of sources) {
     if (typeof source !== 'string' || !URL.canParse(source)) continue;
+
     const url = new URL(source);
     if (
       url.origin === 'https://cards.scryfall.io' &&
@@ -45,6 +47,7 @@ function cardImage(name: unknown, ...sources: unknown[]): AdminCardImage[] {
     )
       return [{ name: typeof name === 'string' ? name : null, url: url.href }];
   }
+
   return [];
 }
 
@@ -54,14 +57,18 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
   constructor(private readonly database: DataSource) {
     super(database);
   }
+
   private tableMetadata(table: string): EntityMetadata {
     const meta = this.database.entityMetadatas.find(
       (m) => m.tableName === table,
     );
+
     if (!tables.has(table) || !meta)
       throw new NotFoundException('Table non disponible.');
+
     return meta;
   }
+
   private columns(meta: EntityMetadata): AdminColumn[] {
     return meta.columns.map((c) => ({
       name: c.propertyName,
@@ -70,10 +77,12 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
       nullable: c.isNullable,
     }));
   }
+
   async tables(): Promise<AdminTable[]> {
     return Promise.all(
       [...tables].map(async ([name, label]) => {
         const meta = this.tableMetadata(name);
+
         return {
           name,
           label,
@@ -83,15 +92,19 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
       }),
     );
   }
+
   private tableQuery(meta: EntityMetadata) {
     const query = this.database
       .getRepository(meta.target)
       .createQueryBuilder('row');
     query.select([]);
+
     for (const column of meta.columns)
       query.addSelect(`row.${column.propertyPath}`, column.propertyName);
+
     return query;
   }
+
   async rows(
     table: string,
     options: {
@@ -108,8 +121,10 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
         c.propertyName ===
         (options.sort || meta.primaryColumns[0].propertyName),
     );
+
     if (!sort || ['json', 'jsonb'].includes(String(sort.type)) || sort.isArray)
       throw new BadRequestException('Colonne de tri inconnue.');
+
     const query = this.tableQuery(meta);
     if (options.q.trim()) {
       const searchable = meta.columns.filter((c) =>
@@ -138,6 +153,7 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
       .offset((options.page - 1) * options.pageSize)
       .limit(options.pageSize)
       .getRawMany();
+
     return {
       table,
       total,
@@ -149,20 +165,24 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
           Object.entries(row).map(([key, value]) => {
             const text =
               typeof value === 'string' ? value : JSON.stringify(value);
+
             return [key, text?.length > 240 ? `${text.slice(0, 240)}…` : value];
           }),
         ),
       ),
     };
   }
+
   async row(table: string, keyText: string): Promise<Record<string, unknown>> {
     const meta = this.tableMetadata(table);
     let key: Record<string, unknown>;
+
     try {
       key = JSON.parse(keyText) as Record<string, unknown>;
     } catch {
       throw new BadRequestException('Clé invalide.');
     }
+
     if (
       !key ||
       typeof key !== 'object' ||
@@ -176,27 +196,35 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
       )
     )
       throw new BadRequestException('Clé invalide.');
+
     const query = this.tableQuery(meta);
     for (const column of meta.primaryColumns)
       query.andWhere(`row.${column.propertyPath} = :${column.propertyName}`, {
         [column.propertyName]: key[column.propertyName],
       });
+
     const row = await query.getRawOne<Record<string, unknown>>();
     if (!row) throw new NotFoundException('Ligne introuvable.');
+
     return row;
   }
+
   async rowDetail(table: string, key: string): Promise<AdminRow> {
     const data = await this.row(table, key);
+
     return { data, images: await this.rowImages(table, data) };
   }
+
   private async rowImages(
     table: string,
     row: Record<string, unknown>,
   ): Promise<AdminCardImage[]> {
     if (table === 'classic_catalogue') {
       const card = row.data as Partial<ClassicCard> | undefined;
+
       return cardImage(card?.name, card?.previewImage, card?.image);
     }
+
     if (table === 'card_image_uris')
       return cardImage(null, row.normal, row.large, row.png, row.small);
     if (table !== 'card' && table !== 'card_face' && table !== 'playable_card')
@@ -204,11 +232,13 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
 
     const id = table === 'playable_card' ? row.cardId : row.id;
     if (typeof id !== 'string') return [];
+
     const faces = await this.database.getRepository(CardFaceEntity).find({
       where: table === 'card_face' ? { id } : { cardId: id },
       relations: { imageUris: true },
       order: { name: 'ASC' },
     });
+
     const images = faces.flatMap(({ name, imageUris }) =>
       cardImage(
         name,
@@ -218,8 +248,10 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
         imageUris?.small,
       ),
     );
+
     return [...new Map(images.map((image) => [image.url, image])).values()];
   }
+
   async statistics(
     since: string,
     until: string,
@@ -275,6 +307,7 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
       .groupBy('jsonb_array_length(progress.guesses)')
       .orderBy('jsonb_array_length(progress.guesses)', 'ASC')
       .getRawMany<{ guesses: number; count: string }>();
+
     return {
       days,
       distribution: distribution.map((row) => ({

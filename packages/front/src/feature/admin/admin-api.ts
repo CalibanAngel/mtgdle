@@ -8,6 +8,7 @@ export class AdminApiError extends Error {
     super(message);
   }
 }
+
 export async function adminRequest<T>(path: string, body?: object): Promise<T> {
   const response = await fetch(`${env.API_URL}/admin/${path}`, {
     credentials: 'include',
@@ -31,6 +32,7 @@ export async function adminRequest<T>(path: string, body?: object): Promise<T> {
           : 'La requête a échoué. Vérifie les paramètres puis réessaie.',
     );
   }
+
   return response.status === 204
     ? (undefined as T)
     : (response.json() as Promise<T>);

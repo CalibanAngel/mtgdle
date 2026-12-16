@@ -2,10 +2,9 @@ import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import {
-  AdminAuthController,
-  AdminController,
-} from '../../packages/api/src/api/admin/admin.controller';
+
+import { AdminAuthController } from '../../packages/api/src/api/admin/admin-auth.controller';
+import { AdminController } from '../../packages/api/src/api/admin/admin.controller';
 import { AdminService } from '../../packages/api/src/api/admin/admin.service';
 import { AdminGuard } from '../../packages/api/src/auth/admin.guard';
 import { AdminSessionService } from '../../packages/api/src/auth/admin-session.service';
@@ -71,14 +70,17 @@ describe('Administrator portal authentication', () => {
     await app.close();
     jest.restoreAllMocks();
   });
+
   async function login(): Promise<string> {
     const result = await request(app.getHttpServer())
       .post('/admin/auth/login')
       .set(headers)
       .send({ username: 'admin', password })
       .expect(200);
+
     return result.headers['set-cookie'][0].split(';')[0];
   }
+
   it('should store only a salted hash when the administrator password is prepared', async () => {
     expect(hash).not.toContain(password);
     expect(await hashAdminPassword(password)).not.toBe(hash);
@@ -147,6 +149,7 @@ describe('Administrator portal authentication', () => {
       .set(headers)
       .send({ username: 'admin', password })
       .expect(403);
+
     const response = await request(app.getHttpServer())
       .get('/admin/auth/session')
       .expect(200);

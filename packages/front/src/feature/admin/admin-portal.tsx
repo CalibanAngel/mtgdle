@@ -1,6 +1,8 @@
+import type { AdminSession } from '@mtgdle/shared-types';
+
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminSession } from '@mtgdle/shared-types';
+
 import { adminRequest } from './admin-api';
 import { Notice } from './admin-common';
 import { HealthPanel, Statistics } from './admin-dashboard';
@@ -9,12 +11,14 @@ import DatabaseExplorer from './admin-database';
 import './admin.css';
 
 type Tab = 'overview' | 'statistics' | 'operations' | 'database';
+
 const tabs: { id: Tab; label: string; mark: string }[] = [
   { id: 'overview', label: 'Vue d’ensemble', mark: '◫' },
   { id: 'statistics', label: 'Statistiques', mark: '▥' },
   { id: 'operations', label: 'Opérations', mark: '↻' },
   { id: 'database', label: 'Base de données', mark: '▤' },
 ];
+
 export default function AdminPortal() {
   const client = useQueryClient();
   const [tab, setTab] = useState<Tab>('overview');
@@ -22,6 +26,7 @@ export default function AdminPortal() {
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState<unknown>(null);
   const [connecting, setConnecting] = useState(false);
+
   const session = useQuery({
     queryKey: ['admin', 'session'],
     queryFn: () => adminRequest<AdminSession>('auth/session'),
@@ -41,6 +46,7 @@ export default function AdminPortal() {
       expiresAt: null,
     });
   };
+
   useEffect(() => {
     const expire = () => {
       void client.cancelQueries({ queryKey: ['admin'] });
@@ -55,12 +61,16 @@ export default function AdminPortal() {
         expiresAt: null,
       });
     };
+
     window.addEventListener('admin-session-expired', expire);
+
     return () => window.removeEventListener('admin-session-expired', expire);
   }, [client]);
+
   useEffect(() => {
     document.title = 'Administration · MTGdle';
   }, []);
+
   useEffect(() => {
     if (session.data?.authenticated === false)
       client.removeQueries({
@@ -68,10 +78,12 @@ export default function AdminPortal() {
           query.queryKey[0] === 'admin' && query.queryKey[1] !== 'session',
       });
   }, [client, session.data?.authenticated]);
+
   async function login(event: React.FormEvent) {
     event.preventDefault();
     setConnecting(true);
     setLoginError(null);
+
     try {
       const result = await adminRequest<AdminSession>('auth/login', {
         username,
@@ -85,6 +97,7 @@ export default function AdminPortal() {
       setConnecting(false);
     }
   }
+
   async function logout() {
     try {
       await adminRequest('auth/logout', {});
@@ -93,6 +106,7 @@ export default function AdminPortal() {
       setLoginError(error);
     }
   }
+
   if (!session.data?.authenticated)
     return (
       <main className="admin-login-page">
@@ -133,12 +147,14 @@ export default function AdminPortal() {
                   maxLength={256}
                 />
               </label>
+
               <Notice error={loginError || session.error} />
               {session.data && !session.data.configured && (
                 <div className="admin-notice">
                   La connexion n’est pas encore configurée sur le serveur.
                 </div>
               )}
+
               <button
                 className="admin-button admin-button-primary"
                 disabled={connecting || !session.data?.configured}
@@ -157,6 +173,7 @@ export default function AdminPortal() {
         </section>
       </main>
     );
+
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">

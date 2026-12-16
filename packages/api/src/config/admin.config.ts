@@ -5,4 +5,5 @@ export const adminConfig = registerAs('admin', () => ({
   username: process.env.ADMIN_USERNAME || 'admin',
   passwordHash: process.env.ADMIN_PASSWORD_HASH || '',
 }));
+
 export type AdminConfig = ReturnType<typeof adminConfig>;

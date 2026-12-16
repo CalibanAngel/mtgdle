@@ -36,6 +36,7 @@ export class AdminGuard implements CanActivate {
     ) {
       throw new UnauthorizedException('Administrator credentials required');
     }
+
     return true;
   }
 }

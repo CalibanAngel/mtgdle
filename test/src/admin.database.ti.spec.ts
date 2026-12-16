@@ -15,9 +15,12 @@ import { scryfallNormalCard } from './infrastructure/external/scryfall/card/sing
 import { ClassicStatus, SetType } from '@mtgdle/shared-types';
 
 dotenv.config({ path: path.resolve('.env') });
+
 dotenv.config({ path: path.resolve('packages/api/.env') });
+
 const database = process.env.CLASSIC_TEST_DATABASE;
 const integration = database ? describe : describe.skip;
+
 integration('Administrator read-only database repository', () => {
   let db: DataSource;
   let repository: AdminRepository;
@@ -88,6 +91,7 @@ integration('Administrator read-only database repository', () => {
   afterAll(async () => {
     if (db?.isInitialized) await db.destroy();
   });
+
   const options = { page: 1, pageSize: 20, q: '', order: 'ASC' as const };
   it('should aggregate sessions separately from players when some visitors have no guesses', async () => {
     const stats = await repository.statistics('2026-11-01', '2026-11-30');
@@ -158,6 +162,7 @@ integration('Administrator read-only database repository', () => {
       scryfallUri: '',
       iconSVGuri: '',
     });
+
     const card = scryfallAnyCardToCard({
       ...scryfallNormalCard,
       id: randomUUID(),

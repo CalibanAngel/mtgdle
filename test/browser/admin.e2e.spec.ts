@@ -36,6 +36,7 @@ const stats: AdminStatistics = {
   ],
   distribution: [{ guesses: 3, count: 4 }],
 };
+
 interface State {
   authenticated: boolean;
   jobs: AdminJob[];
@@ -43,6 +44,7 @@ interface State {
   pages: string[];
   expired: boolean;
 }
+
 const test = base.extend<{ server: State }>({
   server: async ({ context }, use) => {
     const state: State = {
@@ -70,10 +72,12 @@ const test = base.extend<{ server: State }>({
             json: { message: 'Identifiants incorrects.' },
           });
         state.authenticated = true;
+
         return route.fulfill({ json: session() });
       }
       if (path === 'auth/logout') {
         state.authenticated = false;
+
         return route.fulfill({ status: 204 });
       }
       if (!state.authenticated || state.expired)
@@ -98,6 +102,7 @@ const test = base.extend<{ server: State }>({
         state.pages.push(url.pathname + url.search);
         const page = Number(url.searchParams.get('page') || 1);
         const q = url.searchParams.get('q');
+
         return route.fulfill({
           json: {
             table: table.name,
@@ -139,14 +144,17 @@ const test = base.extend<{ server: State }>({
           error: null,
         };
         state.jobs.unshift(job);
+
         return route.fulfill({ status: 201, json: job });
       }
       if (path === 'jobs') return route.fulfill({ json: state.jobs });
+
       return route.fulfill({ status: 404, json: {} });
     });
     await use(state);
   },
 });
+
 async function login(page: import('@playwright/test').Page) {
   await page.goto('/admin');
   await page
@@ -157,9 +165,11 @@ async function login(page: import('@playwright/test').Page) {
     page.getByRole('heading', { name: 'Vue d’ensemble', exact: true }),
   ).toBeVisible();
 }
+
 test.beforeEach(async ({ server }) => {
   expect(server.authenticated).toBe(false);
 });
+
 test('should keep the portal private when the visitor has no administrator session', async ({
   page,
   server,
@@ -176,6 +186,7 @@ test('should keep the portal private when the visitor has no administrator sessi
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('Identifiants incorrects.');
 });
+
 test('should show activity and service health when the administrator signs in', async ({
   page,
 }) => {
@@ -196,6 +207,7 @@ test('should show activity and service health when the administrator signs in', 
     ),
   ).not.toContain('test-password-only');
 });
+
 test('should search paginate and inspect rows when the read-only explorer is opened', async ({
   page,
   server,
@@ -246,6 +258,7 @@ test('should search paginate and inspect rows when the read-only explorer is ope
     ),
   ).toBe(true);
 });
+
 test('should confirm and track a mutation when the administrator starts an operation', async ({
   page,
   server,
@@ -267,6 +280,7 @@ test('should confirm and track a mutation when the administrator starts an opera
   await expect(page.getByText('Terminé', { exact: true })).toBeVisible();
   await expect(page.getByText('cards: 474', { exact: true })).toBeVisible();
 });
+
 test('should show a card preview alongside its JSON when its detail opens', async ({
   page,
 }) => {
@@ -290,6 +304,7 @@ test('should show a card preview alongside its JSON when its detail opens', asyn
     .toBe(146);
   await expect(detail).toContainText('Complete administrative detail');
 });
+
 test('should clear the private view when the administrator logs out or a session expires', async ({
   page,
   server,

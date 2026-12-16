@@ -3,10 +3,12 @@ import { useEffect, useRef } from 'react';
 export const number = new Intl.NumberFormat('fr-FR', {
   maximumFractionDigits: 1,
 });
+
 export const date = (value: string) =>
   new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short' }).format(
     new Date(`${value}T12:00:00`),
   );
+
 export const moment = (value: string) =>
   new Intl.DateTimeFormat('fr-FR', {
     day: '2-digit',
@@ -14,10 +16,12 @@ export const moment = (value: string) =>
     hour: '2-digit',
     minute: '2-digit',
   }).format(new Date(value));
+
 const message = (error: unknown) =>
   error instanceof Error
     ? error.message
     : 'Connexion au serveur impossible. Réessaie dans un instant.';
+
 export const cell = (value: unknown) =>
   value === null || value === undefined
     ? '—'
@@ -28,6 +32,7 @@ export const cell = (value: unknown) =>
       : typeof value === 'object'
         ? JSON.stringify(value)
         : String(value);
+
 export function Notice({ error }: { error: unknown }) {
   return error ? (
     <div className="admin-notice admin-notice-error" role="alert">
@@ -35,6 +40,7 @@ export function Notice({ error }: { error: unknown }) {
     </div>
   ) : null;
 }
+
 export function Dialog({
   title,
   children,
@@ -45,9 +51,11 @@ export function Dialog({
   close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+
   return (
     <dialog
       className="admin-dialog"

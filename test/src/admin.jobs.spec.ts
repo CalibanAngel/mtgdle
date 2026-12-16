@@ -18,6 +18,7 @@ describe('Administrative jobs', () => {
       {} as never,
     );
   });
+
   const finished = () => new Promise((resolve) => setImmediate(resolve));
   it('should reuse the catalogue service in check mode when a verification job runs', async () => {
     prepare.mockResolvedValue({ cards: 42, selectedNames: 50 });

@@ -17,6 +17,7 @@ export class ClassicCatalogueRepository extends CustomRepositoryBase<ClassicCata
       select: { name: true },
       where: { insertType: InsertType.MANUAL },
     });
+
     return rows.map((row) => row.name);
   }
 
@@ -26,6 +27,7 @@ export class ClassicCatalogueRepository extends CustomRepositoryBase<ClassicCata
       await manager.query(
         'LOCK TABLE classic_catalogue IN SHARE ROW EXCLUSIVE MODE',
       );
+
       const repository = manager.getRepository(ClassicCatalogueEntity);
       const catalogue = new Map(cards.map((card) => [card.id, card]));
       await repository.upsert(
@@ -41,6 +43,7 @@ export class ClassicCatalogueRepository extends CustomRepositoryBase<ClassicCata
       for (const snapshot of snapshots) {
         const enriched = snapshot.cards.map((card) => {
           const reference = catalogue.get(card.id);
+
           return reference
             ? {
                 ...card,

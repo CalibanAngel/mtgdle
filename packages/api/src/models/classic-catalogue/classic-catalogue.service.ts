@@ -10,6 +10,7 @@ import {
 } from './classic-catalogue-selection';
 
 type Printing = ScryfallCard.Normal | ScryfallCard.Flip;
+
 interface Printings {
   first?: Printing;
   standardArt?: Printing;
@@ -22,6 +23,7 @@ const earlier = (a: Printing, b?: Printing) =>
 @Injectable()
 export class ClassicCatalogueService {
   private readonly logger = new Logger(ClassicCatalogueService.name);
+
   constructor(
     private readonly repository: ClassicCatalogueRepository,
     private readonly bulk: ScryfallBulkDataService,
@@ -62,8 +64,10 @@ export class ClassicCatalogueService {
         }
         entries.set(card.oracle_id, entry);
       }
+
       return Promise.resolve();
     });
+
     const preparedNames = new Set<string>();
     const cards = [...entries].flatMap(([id, entry]) => {
       const { first } = entry;
@@ -72,6 +76,7 @@ export class ClassicCatalogueService {
       preparedNames.add(first.name);
       const reference =
         first.layout === 'flip' ? { ...first, ...first.card_faces[0] } : first;
+
       return [toClassicCard(id, reference, art)];
     });
     if (!cards.length)
@@ -86,6 +91,7 @@ export class ClassicCatalogueService {
       `Catalogue: ${cards.length} logical cards from ${names.size} selected names.`,
     );
     if (!checkOnly) await this.repository.refresh(cards);
+
     return { cards: cards.length, selectedNames: names.size };
   }
 }

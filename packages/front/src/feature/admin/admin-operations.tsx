@@ -1,6 +1,8 @@
+import type { AdminJob, AdminOperation } from '@mtgdle/shared-types';
+
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminJob, AdminOperation } from '@mtgdle/shared-types';
+
 import { adminRequest } from './admin-api';
 import { Notice, Dialog, moment } from './admin-common';
 
@@ -96,6 +98,7 @@ export default function Operations() {
   const [error, setError] = useState<unknown>(null);
   const [starting, setStarting] = useState(false);
   const client = useQueryClient();
+
   const jobs = useQuery({
     queryKey: ['admin', 'jobs'],
     queryFn: () => adminRequest<AdminJob[]>('jobs'),
@@ -103,16 +106,20 @@ export default function Operations() {
     refetchInterval: (query) =>
       query.state.data?.some((job) => job.status === 'running') ? 2000 : 10000,
   });
+
   useEffect(() => {
     if (jobs.data?.[0]?.status === 'succeeded') {
       for (const key of ['tables', 'rows', 'row', 'statistics'])
         void client.invalidateQueries({ queryKey: ['admin', key] });
     }
   }, [client, jobs.data?.[0]?.id, jobs.data?.[0]?.status]);
+
   const busy = starting || jobs.data?.some((job) => job.status === 'running');
+
   async function start(operation: (typeof operations)[number]) {
     setStarting(true);
     setError(null);
+
     try {
       await adminRequest<AdminJob>('jobs', {
         operation: operation.id,
@@ -126,6 +133,7 @@ export default function Operations() {
           : {}),
         ...(operation.input === 'cardId' ? { cardId: cardId.trim() } : {}),
       });
+
       setPending(null);
       await client.invalidateQueries({ queryKey: ['admin', 'jobs'] });
     } catch (problem) {
@@ -134,6 +142,7 @@ export default function Operations() {
       setStarting(false);
     }
   }
+
   return (
     <>
       <p className="admin-intro">
@@ -146,6 +155,7 @@ export default function Operations() {
         efface cet historique.
       </div>
       <Notice error={error || jobs.error} />
+
       {(['catalogue', 'import'] as const).map((category) => (
         <section key={category}>
           <div className="admin-section-heading">

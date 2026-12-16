@@ -7,9 +7,12 @@ import { ClassicEntities } from '../../packages/api/src/infrastructure/database/
 import { ClassicCatalogueRepository } from '../../packages/api/src/models/classic-catalogue/classic-catalogue.repository';
 
 dotenv.config({ path: path.resolve('.env') });
+
 dotenv.config({ path: path.resolve('packages/api/.env') });
+
 const database = process.env.CLASSIC_TEST_DATABASE;
 const integration = database ? describe : describe.skip;
+
 integration('Catalogue preparation with PostgreSQL', () => {
   let db: DataSource;
   const oracleId = randomUUID();
@@ -89,6 +92,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
       mana: 9,
       previewImage: '/new-normal.jpg',
     });
+
     const [progress] = await db.query(
       'SELECT status,guesses FROM classic_progress',
     );
@@ -118,6 +122,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
     expect(await db.query('SELECT id FROM classic_catalogue')).toEqual([
       { id: newId },
     ]);
+
     const [daily] = await db.query('SELECT answer_id,cards FROM classic_daily');
     expect(daily.answer_id).toBe(oracleId);
     expect(daily.cards.map((card: { id: string }) => card.id)).toEqual([
