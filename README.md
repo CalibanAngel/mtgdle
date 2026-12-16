@@ -5,6 +5,29 @@ npm run start:local    # Jouer/développer sur son PC
 npm run start:distant  # Compiler et afficher un lien HTTPS temporaire à partager
 ```
 
+## Skills de développement et CI
+
+Les skills `$mtgdle-classic`, `$playwright-cli`, `$graphify` et `$skillspector` sont fournis dans `.agents/skills/`. Après `bun install`, installer les outils depuis la racine du dépôt sous PowerShell avec Python 3.13.
+
+```powershell
+node node_modules/playwright/cli.js install chromium
+py -3.13 -m venv .tools/agent-tools
+& .\.tools\agent-tools\Scripts\Activate.ps1
+python -m pip install --only-binary=:all: -r scripts/requirements-agent-tools.txt
+$env:GRAPHIFY_NO_AUTO_REFRESH = '1'
+skillspector scan .agents/skills --recursive --no-llm
+graphify extract . --code-only
+graphify cluster-only . --no-label --no-viz
+```
+
+Ouvrir une nouvelle session Codex dans le dépôt pour charger les skills. Le graphe local est généré dans `graphify-out/`.
+
+Les skills `$mtgdle-commit`, `$mtgdle-pr` et `$mtgdle-test` guident la préparation des commits, des pull requests et des vérifications du projet.
+
+Sur les pull requests, les pushes sur `master` et les lancements manuels, les tests, ESLint et SkillSpector font partie de la même matrice de jobs et tournent en parallèle. ESLint vérifie les fichiers TypeScript modifiés dans l’API et le front. Au premier échec, GitHub Actions annule les contrôles encore en cours ou en attente. Graphify et le build Docker attendent la réussite de la matrice, et la publication attend le build Docker.
+
+Sur les autres pushes, seul le contrôle SkillSpector est planifié. Le scan statique s’exécute si `.agents/skills/`, le workflow CI ou les dépendances des outils ont changé. Il s’exécute aussi lors d’un lancement manuel ou quand la comparaison Git est indisponible. [Workflow CI](.github/workflows/ci.yml)
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>

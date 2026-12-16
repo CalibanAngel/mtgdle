@@ -31,6 +31,9 @@ bun.lockb
 # coverage reports
 /playwright-report/
 /test-results/
+/.playwright/
+/.playwright-cli/
+/graphify-out/
 /.tools/
 /**/dist-shared/
 /coverage/

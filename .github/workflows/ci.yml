@@ -2,7 +2,7 @@ name: Verify and build Docker images
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: ['**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,12 +10,22 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  verify:
+  checks:
+    name: ${{ matrix.check }}
+    if: github.event_name != 'push' || github.event.deleted == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        check: ${{ fromJSON(github.event_name == 'push' && github.ref != 'refs/heads/master' && '["skillspector"]' || '["tests", "lint", "skillspector"]') }}
+    env:
+      BACK_API_HOST: localhost
+      BACK_API_PORT: '3000'
+      VITE_API_URL: /api
     services:
       postgres:
-        image: postgres:17-alpine
+        image: ${{ matrix.check == 'tests' && 'postgres:17-alpine' || '' }}
         env:
           POSTGRES_USER: mtgdle
           POSTGRES_PASSWORD: ci-only-password
@@ -24,35 +34,152 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U mtgdle -d mtgdle_classic_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_HOST: 127.0.0.1
-      DATABASE_PORT: '5432'
-      DATABASE_USER: mtgdle
-      DATABASE_PASSWORD: ci-only-password
-      DATABASE_NAME: mtgdle
-      CLASSIC_TEST_DATABASE: mtgdle_classic_test
-      BACK_API_HOST: localhost
-      BACK_API_PORT: '3000'
-      VITE_API_URL: /api
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
+        if: matrix.check != 'skillspector'
         with:
           node-version: '24'
       - uses: oven-sh/setup-bun@v2
+        if: matrix.check != 'skillspector'
         with:
           bun-version: '1.3.3'
-      - run: bun install --frozen-lockfile
-      - run: bun run build:shared-types && bun run build:api && bun run build:front
-      - run: bun run test:unit && bun run test:integration
-      - run: bunx playwright install --with-deps chromium
-      - run: bun run test:browser
+      - name: Install workspace dependencies
+        if: matrix.check != 'skillspector'
+        run: bun install --frozen-lockfile
+      - name: Build shared types
+        if: matrix.check != 'skillspector'
+        run: bun run build:shared-types
+      - name: Build API and frontend
+        if: matrix.check == 'tests'
+        run: bun run build:api && bun run build:front
+      - name: Run unit and integration tests
+        if: matrix.check == 'tests'
+        env:
+          DATABASE_HOST: 127.0.0.1
+          DATABASE_PORT: '5432'
+          DATABASE_USER: mtgdle
+          DATABASE_PASSWORD: ci-only-password
+          DATABASE_NAME: mtgdle
+          CLASSIC_TEST_DATABASE: mtgdle_classic_test
+        run: bun run test:unit && bun run test:integration
+      - name: Install Chromium
+        if: matrix.check == 'tests'
+        run: bunx playwright install --with-deps chromium
+      - name: Run browser tests
+        if: matrix.check == 'tests'
+        run: bun run test:browser
+      - name: Lint changed TypeScript files
+        if: matrix.check == 'lint'
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          base="$BEFORE_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            base=HEAD^1
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            base=$(git merge-base HEAD origin/master)
+            if [[ "$base" == "$GITHUB_SHA" ]]; then
+              base=HEAD^1
+            fi
+          fi
+          if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base=$(git hash-object -w -t tree --stdin </dev/null)
+          fi
+
+          git diff --no-renames --name-only --diff-filter=AMT -z "$base" HEAD -- \
+            ':(glob)packages/api/src/**/*.ts' \
+            ':(glob)packages/front/src/**/*.ts' \
+            ':(glob)packages/front/src/**/*.tsx' > "$RUNNER_TEMP/lint-files"
+
+          api_files=()
+          front_files=()
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              packages/api/*) api_files+=("${file#packages/api/}") ;;
+              packages/front/*) front_files+=("${file#packages/front/}") ;;
+            esac
+          done < "$RUNNER_TEMP/lint-files"
+
+          if (( ${#api_files[@]} )); then
+            (cd packages/api && bunx --no-install eslint -- "${api_files[@]}")
+          fi
+          if (( ${#front_files[@]} )); then
+            (cd packages/front && bunx --no-install eslint -- "${front_files[@]}")
+          fi
+      - name: Detect changes to skills
+        if: matrix.check == 'skillspector'
+        id: skill-changes
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          base="$BEFORE_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            base=HEAD^1
+          fi
+
+          # Scan if the comparison is unavailable, including on a new branch.
+          scan=true
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]] &&
+            git cat-file -e "${base}^{commit}" 2>/dev/null &&
+            git diff --quiet "$base" HEAD -- .agents/skills/ scripts/requirements-agent-tools.txt .github/workflows/ci.yml; then
+            scan=false
+          fi
+          echo "scan=$scan" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v6
+        if: matrix.check == 'skillspector' && steps.skill-changes.outputs.scan == 'true'
+        with:
+          python-version: '3.13'
+      - name: Install SkillSpector
+        if: matrix.check == 'skillspector' && steps.skill-changes.outputs.scan == 'true'
+        run: |
+          python -m pip install --only-binary=:all: -r scripts/requirements-agent-tools.txt
+      - name: Scan project skills with SkillSpector
+        if: matrix.check == 'skillspector' && steps.skill-changes.outputs.scan == 'true'
+        run: skillspector scan .agents/skills --recursive --no-llm --format json --output skillspector-report.json
+  docker:
+    needs: checks
+    if: github.event_name != 'push' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Build runtime images
         run: |
           docker build --target api -t mtgdle-api:ci .
           docker build --target web -t mtgdle-web:ci .
+  agent-tools:
+    needs: checks
+    if: github.event_name != 'push' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GRAPHIFY_NO_AUTO_REFRESH: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install agent tools
+        run: |
+          python -m pip install --only-binary=:all: -r scripts/requirements-agent-tools.txt
+      - name: Build the code graph
+        run: |
+          graphify extract . --code-only > "$RUNNER_TEMP/graphify.log" 2>&1
+          graphify cluster-only . --no-label --no-viz >> "$RUNNER_TEMP/graphify.log" 2>&1
+          test -s graphify-out/graph.json
+          test -s graphify-out/GRAPH_REPORT.md
   publish:
-    needs: verify
+    needs: docker
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 20
