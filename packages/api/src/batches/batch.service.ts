@@ -28,8 +28,9 @@ export class BatchService {
     switch (command) {
       case 'admin:password': {
         let password = '';
-        for await (const chunk of process.stdin) {
-          password += chunk.toString();
+        process.stdin.setEncoding('utf8');
+        for await (const chunk of process.stdin as AsyncIterable<string>) {
+          password += chunk;
           if (password.length > 258) throw new Error('Password is too long.');
         }
         const hash = await hashAdminPassword(password.replace(/\r?\n$/, ''));

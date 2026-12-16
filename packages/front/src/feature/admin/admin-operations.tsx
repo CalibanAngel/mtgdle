@@ -273,7 +273,6 @@ export default function Operations() {
           <div className="admin-dialog-actions">
             <button
               className="admin-button"
-              autoFocus
               disabled={starting}
               onClick={() => setPending(null)}
             >
