@@ -5,6 +5,27 @@ npm run start:local    # Jouer/développer sur son PC
 npm run start:distant  # Compiler et afficher un lien HTTPS temporaire à partager
 ```
 
+## Skills de développement et CI
+
+Les skills `$mtgdle-classic`, `$playwright-cli`, `$graphify` et `$skillspector` sont fournis dans `.agents/skills/`. Après `bun install`, installer les outils depuis la racine du dépôt sous PowerShell avec Python 3.13.
+
+```powershell
+node node_modules/playwright/cli.js install chromium
+py -3.13 -m venv .tools/agent-tools
+& .\.tools\agent-tools\Scripts\Activate.ps1
+python -m pip install --only-binary=:all: -r scripts/requirements-agent-tools.txt
+$env:GRAPHIFY_NO_AUTO_REFRESH = '1'
+skillspector scan .agents/skills --recursive --no-llm
+graphify extract . --code-only
+graphify cluster-only . --no-label --no-viz
+```
+
+Ouvrir une nouvelle session Codex dans le dépôt pour charger les skills. Le graphe local est généré dans `graphify-out/`.
+
+Les skills `$mtgdle-commit`, `$mtgdle-pr` et `$mtgdle-test` guident la préparation des commits, des pull requests et des vérifications du projet.
+
+Le [workflow CI](.github/workflows/ci.yml) lance les tests navigateur sur ordinateur et mobile, analyse les skills avec SkillSpector en mode statique et vérifie que Graphify produit un graphe et un rapport.
+
 <p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>

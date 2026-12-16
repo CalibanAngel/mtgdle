@@ -51,6 +51,29 @@ jobs:
         run: |
           docker build --target api -t mtgdle-api:ci .
           docker build --target web -t mtgdle-web:ci .
+  agent-tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GRAPHIFY_NO_AUTO_REFRESH: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install Graphify and SkillSpector
+        run: |
+          python -m pip install --only-binary=:all: -r scripts/requirements-agent-tools.txt
+      - name: Build the code graph
+        run: |
+          graphify extract . --code-only > "$RUNNER_TEMP/graphify.log" 2>&1
+          graphify cluster-only . --no-label --no-viz >> "$RUNNER_TEMP/graphify.log" 2>&1
+          test -s graphify-out/graph.json
+          test -s graphify-out/GRAPH_REPORT.md
+      - name: Scan project skills with SkillSpector
+        run: skillspector scan .agents/skills --recursive --no-llm --format json --output skillspector-report.json
   publish:
     needs: verify
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
