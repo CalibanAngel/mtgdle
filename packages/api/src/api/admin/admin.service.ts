@@ -55,6 +55,7 @@ export class AdminService {
   async statistics(days: number): Promise<AdminStatistics> {
     const until = parisDay();
     const date = new Date(`${until}T12:00:00Z`);
+
     date.setUTCDate(date.getUTCDate() - days + 1);
     const since = date.toISOString().slice(0, 10);
 
@@ -96,6 +97,7 @@ export class AdminService {
 
     if (input.operation === 'card:import' && !input.cardId)
       throw new BadRequestException('Un identifiant Scryfall est requis.');
+
     if (
       input.operation === 'playable:manual' &&
       !input.names?.some((name) => name.trim())
@@ -113,6 +115,7 @@ export class AdminService {
     };
 
     this.history.unshift(job);
+
     if (this.history.length > 20) this.history.pop();
 
     setImmediate(() => {

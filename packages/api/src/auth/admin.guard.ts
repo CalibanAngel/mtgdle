@@ -21,14 +21,19 @@ export class AdminGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request>();
+
     if (this.sessions?.authorize(request)) return true;
+
     const expected = this.config.get('admin.token', { infer: true });
+
     if (!expected && !this.sessions?.isConfigured())
       throw new ForbiddenException('HTTP administration is disabled');
+
     const token =
       request.headers.authorization?.match(/^Bearer ([^\s]+)$/i)?.[1];
     const digest = (value: string) =>
       createHash('sha256').update(value).digest();
+
     if (
       !token ||
       !expected ||

@@ -13,6 +13,7 @@ import globals from 'globals';
 import tsParser from '@typescript-eslint/parser';
 import js from '@eslint/js';
 import { FlatCompat } from '@eslint/eslintrc';
+import { readabilityRules } from '../eslint-config/readability.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -90,6 +91,7 @@ export default defineConfig([
     files: ['**/*.ts', '**/*.tsx'],
 
     rules: {
+      ...readabilityRules,
       'no-console': 'warn',
       'react/prop-types': 'off',
       'react/jsx-uses-react': 'off',
@@ -146,25 +148,6 @@ export default defineConfig([
           shorthandFirst: true,
           noSortAlphabetically: false,
           reservedFirst: true,
-        },
-      ],
-
-      'padding-line-between-statements': [
-        'warn',
-        {
-          blankLine: 'always',
-          prev: '*',
-          next: 'return',
-        },
-        {
-          blankLine: 'always',
-          prev: ['const', 'let', 'var'],
-          next: '*',
-        },
-        {
-          blankLine: 'any',
-          prev: ['const', 'let', 'var'],
-          next: ['const', 'let', 'var'],
         },
       ],
     },

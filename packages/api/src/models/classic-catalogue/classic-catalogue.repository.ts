@@ -30,6 +30,7 @@ export class ClassicCatalogueRepository extends CustomRepositoryBase<ClassicCata
 
       const repository = manager.getRepository(ClassicCatalogueEntity);
       const catalogue = new Map(cards.map((card) => [card.id, card]));
+
       await repository.upsert(
         cards.map((data) => ({ id: data.id, data })),
         ['id'],
@@ -40,6 +41,7 @@ export class ClassicCatalogueRepository extends CustomRepositoryBase<ClassicCata
         .createQueryBuilder('daily')
         .setLock('pessimistic_write')
         .getMany();
+
       for (const snapshot of snapshots) {
         const enriched = snapshot.cards.map((card) => {
           const reference = catalogue.get(card.id);
@@ -54,6 +56,7 @@ export class ClassicCatalogueRepository extends CustomRepositoryBase<ClassicCata
               }
             : card;
         });
+
         await dailyRepository.update(
           { day: snapshot.day },
           { cards: enriched },

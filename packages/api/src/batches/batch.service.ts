@@ -28,12 +28,17 @@ export class BatchService {
     switch (command) {
       case 'admin:password': {
         let password = '';
+
         process.stdin.setEncoding('utf8');
+
         for await (const chunk of process.stdin as AsyncIterable<string>) {
           password += chunk;
+
           if (password.length > 258) throw new Error('Password is too long.');
         }
+
         const hash = await hashAdminPassword(password.replace(/\r?\n$/, ''));
+
         console.log(`ADMIN_PASSWORD_HASH='${hash}'`);
         break;
       }
@@ -49,6 +54,7 @@ export class BatchService {
         break;
       case 'scryfall:import': {
         const result = await this.importer.importAll(true, true);
+
         this.logger.log(
           `Imported ${result.cards.totalItems} source cards; ${result.playableCards.inserted.length} new playable names.`,
         );

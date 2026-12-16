@@ -89,6 +89,7 @@ export default function AdminPortal() {
         username,
         password,
       });
+
       client.setQueryData(['admin', 'session'], result);
     } catch (error) {
       setLoginError(error);

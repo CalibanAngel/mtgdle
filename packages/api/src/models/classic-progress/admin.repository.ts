@@ -14,7 +14,6 @@ import type {
   AdminRows,
   AdminTable,
 } from '@mtgdle/shared-types';
-
 import { CardFaceEntity } from '../card/card-face/card-face.schema';
 import type { ClassicCard } from '../classic-catalogue/classic-card';
 import { CustomRepository } from '../../repository/custom-repository.decorator';
@@ -22,24 +21,31 @@ import { CustomRepositoryBase } from '../../repository/custom-repository.absctra
 import { ClassicProgress } from './classic-progress';
 import { ClassicProgressEntity } from './classic-progress.schema';
 
-const tables = new Map([
-  ['card', 'Cartes'],
-  ['set', 'Éditions'],
-  ['playable_card', 'Cartes jouables'],
-  ['card_face', 'Faces de cartes'],
-  ['card_image_uris', 'Images'],
-  ['mana_cost', 'Coûts de mana'],
-  ['game', 'Défis historiques'],
-  ['classic_catalogue', 'Catalogue Classic'],
-  ['classic_daily', 'Défis Classic'],
-  ['classic_progress', 'Progressions Classic'],
-]);
+const tableLabels = {
+  card: 'Cartes',
+  set: 'Éditions',
+  playable_card: 'Cartes jouables',
+  card_face: 'Faces de cartes',
+  card_image_uris: 'Images',
+  mana_cost: 'Coûts de mana',
+  game: 'Défis historiques',
+  classic_catalogue: 'Catalogue Classic',
+  classic_daily: 'Défis Classic',
+  classic_progress: 'Progressions Classic',
+} as const;
+
+type AdminTableName = keyof typeof tableLabels;
+
+function isAdminTableName(table: string): table is AdminTableName {
+  return Object.hasOwn(tableLabels, table);
+}
 
 function cardImage(name: unknown, ...sources: unknown[]): AdminCardImage[] {
   for (const source of sources) {
     if (typeof source !== 'string' || !URL.canParse(source)) continue;
 
     const url = new URL(source);
+
     if (
       url.origin === 'https://cards.scryfall.io' &&
       !url.username &&
@@ -59,12 +65,14 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
   }
 
   private tableMetadata(table: string): EntityMetadata {
+    if (!isAdminTableName(table))
+      throw new NotFoundException('Table non disponible.');
+
     const meta = this.database.entityMetadatas.find(
       (m) => m.tableName === table,
     );
 
-    if (!tables.has(table) || !meta)
-      throw new NotFoundException('Table non disponible.');
+    if (!meta) throw new NotFoundException('Table non disponible.');
 
     return meta;
   }
@@ -80,7 +88,7 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
 
   async tables(): Promise<AdminTable[]> {
     return Promise.all(
-      [...tables].map(async ([name, label]) => {
+      Object.entries(tableLabels).map(async ([name, label]) => {
         const meta = this.tableMetadata(name);
 
         return {
@@ -97,6 +105,7 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
     const query = this.database
       .getRepository(meta.target)
       .createQueryBuilder('row');
+
     query.select([]);
 
     for (const column of meta.columns)
@@ -126,12 +135,14 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
       throw new BadRequestException('Colonne de tri inconnue.');
 
     const query = this.tableQuery(meta);
+
     if (options.q.trim()) {
       const searchable = meta.columns.filter((c) =>
         ['text', 'varchar', 'uuid', 'enum', 'date', 'simple-array'].includes(
           String(c.type),
         ),
       );
+
       if (searchable.length)
         query.andWhere(
           new Brackets((sub) => {
@@ -139,15 +150,19 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
               sub.orWhere(
                 `CAST(row.${column.propertyPath} AS text) ILIKE :search`,
               );
+
             if (table === 'classic_catalogue')
               sub.orWhere("(row.data ->> 'name') ILIKE :search");
           }),
           { search: `%${options.q.trim().replace(/[\\%_]/g, '\\$&')}%` },
         );
     }
+
     query.orderBy(`row.${sort.propertyPath}`, options.order);
+
     for (const key of meta.primaryColumns)
       if (key !== sort) query.addOrderBy(`row.${key.propertyPath}`, 'ASC');
+
     const total = await query.getCount();
     const rows: Record<string, unknown>[] = await query
       .offset((options.page - 1) * options.pageSize)
@@ -198,12 +213,14 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
       throw new BadRequestException('Clé invalide.');
 
     const query = this.tableQuery(meta);
+
     for (const column of meta.primaryColumns)
       query.andWhere(`row.${column.propertyPath} = :${column.propertyName}`, {
         [column.propertyName]: key[column.propertyName],
       });
 
     const row = await query.getRawOne<Record<string, unknown>>();
+
     if (!row) throw new NotFoundException('Ligne introuvable.');
 
     return row;
@@ -227,10 +244,12 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
 
     if (table === 'card_image_uris')
       return cardImage(null, row.normal, row.large, row.png, row.small);
+
     if (table !== 'card' && table !== 'card_face' && table !== 'playable_card')
       return [];
 
     const id = table === 'playable_card' ? row.cardId : row.id;
+
     if (typeof id !== 'string') return [];
 
     const faces = await this.database.getRepository(CardFaceEntity).find({

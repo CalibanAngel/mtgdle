@@ -80,6 +80,7 @@ export class AdminSessionService {
 
   authorize(req: Request): boolean {
     if (!this.session(req).authenticated) return false;
+
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method))
       this.assertSameOrigin(req);
 
@@ -96,6 +97,7 @@ export class AdminSessionService {
       throw new ForbiddenException(
         'La connexion administrateur n’est pas configurée.',
       );
+
     if (process.env.NODE_ENV === 'production' && !req.secure)
       throw new ForbiddenException('HTTPS est requis.');
 
@@ -113,8 +115,10 @@ export class AdminSessionService {
         'Trop de tentatives. Réessaie dans quinze minutes.',
         429,
       );
+
     if (this.attempts.size >= 1000 && !this.attempts.has(address))
       this.attempts.delete(this.attempts.keys().next().value!);
+
     attempt.count++;
     this.attempts.set(address, attempt);
 
@@ -122,6 +126,7 @@ export class AdminSessionService {
       password,
       this.config.get('admin.passwordHash', { infer: true }) || '',
     );
+
     if (
       !valid ||
       username !== this.config.get('admin.username', { infer: true })
@@ -130,10 +135,12 @@ export class AdminSessionService {
 
     this.attempts.delete(address);
     this.sessions.delete(this.key(this.token(req)));
+
     while (this.sessions.size >= 20)
       this.sessions.delete(this.sessions.keys().next().value!);
 
     const token = randomBytes(32).toString('base64url');
+
     this.sessions.set(this.key(token), {
       username,
       expires: Date.now() + lifetime,

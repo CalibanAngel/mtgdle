@@ -36,9 +36,11 @@ export class ClassicCatalogueService {
     ]);
     const names = new Set(manualNames);
     const entries = new Map<string, Printings>();
+
     await this.bulk.importCardsFromFile(true, (batch) => {
       for (const card of batch) {
         const manual = manualNames.has(card.name);
+
         if (
           (card.layout !== 'normal' && !(manual && card.layout === 'flip')) ||
           (!manual &&
@@ -48,12 +50,17 @@ export class ClassicCatalogueService {
           !card.oracle_id
         )
           continue;
+
         names.add(card.name);
         const entry = entries.get(card.oracle_id) || {};
+        const isStandardPrinting = standard(card);
+
         if (earlier(card, entry.first)) entry.first = card;
-        if (standard(card)) {
-          if (earlier(card, entry.standardArt)) entry.standardArt = card;
+
+        if (isStandardPrinting && earlier(card, entry.standardArt)) {
+          entry.standardArt = card;
         } else if (
+          !isStandardPrinting &&
           manual &&
           !card.oversized &&
           !['silver', 'gold'].includes(card.border_color) &&
@@ -62,6 +69,7 @@ export class ClassicCatalogueService {
         ) {
           entry.fallbackArt = card;
         }
+
         entries.set(card.oracle_id, entry);
       }
 
@@ -72,24 +80,31 @@ export class ClassicCatalogueService {
     const cards = [...entries].flatMap(([id, entry]) => {
       const { first } = entry;
       const art = entry.standardArt ?? entry.fallbackArt;
+
       if (!first || !art) return [];
+
       preparedNames.add(first.name);
       const reference =
         first.layout === 'flip' ? { ...first, ...first.card_faces[0] } : first;
 
       return [toClassicCard(id, reference, art)];
     });
+
     if (!cards.length)
       throw new Error('No eligible cards: nothing was changed.');
+
     const missing = [...manualNames].filter((name) => !preparedNames.has(name));
+
     if (missing.length) {
       this.logger.warn(
         `Manual selections without eligible printings: ${missing.join('; ')}`,
       );
     }
+
     this.logger.log(
       `Catalogue: ${cards.length} logical cards from ${names.size} selected names.`,
     );
+
     if (!checkOnly) await this.repository.refresh(cards);
 
     return { cards: cards.length, selectedNames: names.size };

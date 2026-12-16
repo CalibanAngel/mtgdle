@@ -17,12 +17,15 @@ export async function adminRequest<T>(path: string, body?: object): Promise<T> {
     headers: { 'Content-Type': 'application/json', 'X-Admin-Request': 'true' },
     ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
   });
+
   if (!response.ok) {
     const error = (await response.json().catch(() => ({}))) as {
       message?: string | string[];
     };
+
     if (response.status === 401 && !path.startsWith('auth/'))
       window.dispatchEvent(new Event('admin-session-expired'));
+
     throw new AdminApiError(
       response.status,
       typeof error.message === 'string'
