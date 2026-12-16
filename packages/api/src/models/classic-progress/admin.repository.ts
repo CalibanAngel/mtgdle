@@ -7,11 +7,15 @@ import { Brackets, DataSource, EntityMetadata } from 'typeorm';
 import { isUUID } from 'class-validator';
 import { ClassicStatus } from '@mtgdle/shared-types';
 import type {
+  AdminCardImage,
   AdminColumn,
   AdminDay,
+  AdminRow,
   AdminRows,
   AdminTable,
 } from '@mtgdle/shared-types';
+import { CardFaceEntity } from '../card/card-face/card-face.schema';
+import type { ClassicCard } from '../classic-catalogue/classic-card';
 import { CustomRepository } from '../../repository/custom-repository.decorator';
 import { CustomRepositoryBase } from '../../repository/custom-repository.absctract';
 import { ClassicProgress } from './classic-progress';
@@ -29,6 +33,21 @@ const tables = new Map([
   ['classic_daily', 'Défis Classic'],
   ['classic_progress', 'Progressions Classic'],
 ]);
+
+function cardImage(name: unknown, ...sources: unknown[]): AdminCardImage[] {
+  for (const source of sources) {
+    if (typeof source !== 'string' || !URL.canParse(source)) continue;
+    const url = new URL(source);
+    if (
+      url.origin === 'https://cards.scryfall.io' &&
+      !url.username &&
+      !url.password
+    )
+      return [{ name: typeof name === 'string' ? name : null, url: url.href }];
+  }
+  return [];
+}
+
 @Injectable()
 @CustomRepository(ClassicProgressEntity)
 export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
@@ -140,7 +159,7 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
     const meta = this.tableMetadata(table);
     let key: Record<string, unknown>;
     try {
-      key = JSON.parse(keyText);
+      key = JSON.parse(keyText) as Record<string, unknown>;
     } catch {
       throw new BadRequestException('Clé invalide.');
     }
@@ -165,6 +184,41 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
     const row = await query.getRawOne<Record<string, unknown>>();
     if (!row) throw new NotFoundException('Ligne introuvable.');
     return row;
+  }
+  async rowDetail(table: string, key: string): Promise<AdminRow> {
+    const data = await this.row(table, key);
+    return { data, images: await this.rowImages(table, data) };
+  }
+  private async rowImages(
+    table: string,
+    row: Record<string, unknown>,
+  ): Promise<AdminCardImage[]> {
+    if (table === 'classic_catalogue') {
+      const card = row.data as Partial<ClassicCard> | undefined;
+      return cardImage(card?.name, card?.previewImage, card?.image);
+    }
+    if (table === 'card_image_uris')
+      return cardImage(null, row.normal, row.large, row.png, row.small);
+    if (table !== 'card' && table !== 'card_face' && table !== 'playable_card')
+      return [];
+
+    const id = table === 'playable_card' ? row.cardId : row.id;
+    if (typeof id !== 'string') return [];
+    const faces = await this.database.getRepository(CardFaceEntity).find({
+      where: table === 'card_face' ? { id } : { cardId: id },
+      relations: { imageUris: true },
+      order: { name: 'ASC' },
+    });
+    const images = faces.flatMap(({ name, imageUris }) =>
+      cardImage(
+        name,
+        imageUris?.normal,
+        imageUris?.large,
+        imageUris?.png,
+        imageUris?.small,
+      ),
+    );
+    return [...new Map(images.map((image) => [image.url, image])).values()];
   }
   async statistics(
     since: string,
@@ -204,7 +258,7 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
       })
       .groupBy('progress.day')
       .orderBy('progress.day', 'DESC')
-      .getRawMany();
+      .getRawMany<Record<string, string>>();
     const days = rows.map((row) =>
       Object.fromEntries(
         Object.entries(row).map(([key, value]) => [
@@ -220,7 +274,7 @@ export class AdminRepository extends CustomRepositoryBase<ClassicProgress> {
       .andWhere('progress.status = :won', { won: ClassicStatus.Won })
       .groupBy('jsonb_array_length(progress.guesses)')
       .orderBy('jsonb_array_length(progress.guesses)', 'ASC')
-      .getRawMany();
+      .getRawMany<{ guesses: number; count: string }>();
     return {
       days,
       distribution: distribution.map((row) => ({

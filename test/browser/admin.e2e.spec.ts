@@ -15,6 +15,8 @@ const table: AdminTable = {
     { name: 'data', type: 'jsonb', primary: false, nullable: false },
   ],
 };
+const previewUrl =
+  'https://cards.scryfall.io/normal/front/0/0/path-to-exile.jpg';
 const stats: AdminStatistics = {
   since: '2026-11-01',
   until: '2026-11-26',
@@ -122,6 +124,7 @@ const test = base.extend<{ server: State }>({
                 oracleText: 'Complete administrative detail',
               },
             },
+            images: [{ name: 'Path to Exile', url: previewUrl }],
           },
         });
       if (path === 'jobs' && request.method() === 'POST') {
@@ -263,6 +266,29 @@ test('should confirm and track a mutation when the administrator starts an opera
   server.jobs[0].result = 'cards: 474';
   await expect(page.getByText('Terminé', { exact: true })).toBeVisible();
   await expect(page.getByText('cards: 474', { exact: true })).toBeVisible();
+});
+test('should show a card preview alongside its JSON when its detail opens', async ({
+  page,
+}) => {
+  await page.route(previewUrl, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="146" height="204"><rect width="146" height="204" fill="green"/></svg>',
+    }),
+  );
+  await login(page);
+  await page
+    .getByRole('button', { name: 'Base de données', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Ouvrir la ligne 1' }).click();
+
+  const detail = page.getByRole('dialog');
+  const image = detail.getByRole('img', { name: 'Path to Exile' });
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(146);
+  await expect(detail).toContainText('Complete administrative detail');
 });
 test('should clear the private view when the administrator logs out or a session expires', async ({
   page,

@@ -104,11 +104,8 @@ export class AdminController {
   }
   @Get('database/:table/row')
   @ApiOkResponse({ type: AdminRowDto })
-  async row(
-    @Param('table') table: string,
-    @Query(validate) query: AdminRowQueryDto,
-  ) {
-    return { data: await this.service.row(table, query.key) };
+  row(@Param('table') table: string, @Query(validate) query: AdminRowQueryDto) {
+    return this.service.row(table, query.key);
   }
   @Get('jobs')
   @ApiOkResponse({ type: [AdminJobDto] })

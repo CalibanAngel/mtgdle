@@ -44,7 +44,7 @@ export class AdminService {
     return this.repository.rows(table, query);
   }
   row(table: string, key: string) {
-    return this.repository.row(table, key);
+    return this.repository.rowDetail(table, key);
   }
   async statistics(days: number): Promise<AdminStatistics> {
     const until = parisDay();
@@ -114,7 +114,16 @@ export class AdminService {
             .slice(0, 12)
             .map(([key, item]) => `${key}: ${this.summary(item, depth + 1)}`)
             .join(' · ');
-    return String(value ?? 'Terminé').slice(0, 300);
+    if (
+      typeof value === 'string' ||
+      typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      typeof value === 'bigint' ||
+      typeof value === 'symbol' ||
+      typeof value === 'function'
+    )
+      return String(value).slice(0, 300);
+    return 'Terminé';
   }
   private async run(job: AdminJob, input: AdminJobRequestDto): Promise<void> {
     try {

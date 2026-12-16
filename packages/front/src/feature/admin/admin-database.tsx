@@ -1,8 +1,27 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { AdminRows, AdminTable } from '@mtgdle/shared-types';
+import type {
+  AdminCardImage,
+  AdminRow,
+  AdminRows,
+  AdminTable,
+} from '@mtgdle/shared-types';
 import { adminRequest } from './admin-api';
 import { Notice, Dialog, cell, number } from './admin-common';
+
+function CardPreview({ image }: { image: AdminCardImage }) {
+  const [unavailable, setUnavailable] = useState(false);
+  return unavailable ? (
+    <p>Image indisponible{image.name ? ` · ${image.name}` : ''}</p>
+  ) : (
+    <img
+      alt={image.name ?? 'Image de la carte'}
+      src={image.url}
+      referrerPolicy="no-referrer"
+      onError={() => setUnavailable(true)}
+    />
+  );
+}
 
 export default function DatabaseExplorer() {
   const [table, setTable] = useState('classic_catalogue');
@@ -37,7 +56,7 @@ export default function DatabaseExplorer() {
   const detail = useQuery({
     queryKey: ['admin', 'row', table, key],
     queryFn: () =>
-      adminRequest<{ data: Record<string, unknown> }>(
+      adminRequest<AdminRow>(
         `database/${encodeURIComponent(table)}/row?key=${encodeURIComponent(key!)}`,
       ),
     enabled: Boolean(key),
@@ -277,9 +296,18 @@ export default function DatabaseExplorer() {
           {detail.isPending ? (
             <p>Chargement du détail…</p>
           ) : (
-            <pre className="admin-json">
-              {JSON.stringify(detail.data?.data, null, 2)}
-            </pre>
+            <div className="admin-row-detail">
+              {!!detail.data?.images?.length && (
+                <div className="admin-card-images">
+                  {detail.data.images.map((image) => (
+                    <CardPreview key={image.url} image={image} />
+                  ))}
+                </div>
+              )}
+              <pre className="admin-json">
+                {JSON.stringify(detail.data?.data, null, 2)}
+              </pre>
+            </div>
           )}
         </Dialog>
       )}

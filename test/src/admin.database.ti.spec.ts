@@ -1,12 +1,21 @@
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import dotenv from 'dotenv';
 import { Entities } from '../../packages/api/src/infrastructure/database/entities';
 import { AdminRepository } from '../../packages/api/src/models/classic-progress/admin.repository';
 import { ClassicDailyEntity } from '../../packages/api/src/models/classic-daily/classic-daily.schema';
 import { ClassicProgressEntity } from '../../packages/api/src/models/classic-progress/classic-progress.schema';
 import { ClassicCatalogueEntity } from '../../packages/api/src/models/classic-catalogue/classic-catalogue.schema';
-import { ClassicStatus } from '@mtgdle/shared-types';
+import { CardEntity } from '../../packages/api/src/models/card/card.schema';
+import { CardImageUrisEntity } from '../../packages/api/src/models/card/card-image-uris/card-image-uris.schema';
+import { SetEntity } from '../../packages/api/src/models/set/set.schema';
+import { scryfallAnyCardToCard } from '../../packages/api/src/infrastructure/external/scryfall/card/scryfall-card-to-card.mapper';
+import { scryfallNormalCard } from './infrastructure/external/scryfall/card/single-face-card.fake-data';
+import { ClassicStatus, SetType } from '@mtgdle/shared-types';
 
+dotenv.config({ path: path.resolve('.env') });
+dotenv.config({ path: path.resolve('packages/api/.env') });
 const database = process.env.CLASSIC_TEST_DATABASE;
 const integration = database ? describe : describe.skip;
 integration('Administrator read-only database repository', () => {
@@ -120,6 +129,56 @@ integration('Administrator read-only database repository', () => {
     expect((detail.data as { oracleText: string }).oracleText).toHaveLength(
       2000,
     );
+  });
+  it('should return a Scryfall preview when the Classic card has image metadata', async () => {
+    const url = scryfallNormalCard.image_uris?.normal;
+    await db.getRepository(ClassicCatalogueEntity).update(cardId, {
+      data: {
+        name: scryfallNormalCard.name,
+        previewImage: 'https://example.test/not-a-card.jpg',
+        image: url,
+      } as never,
+    });
+
+    const detail = await repository.rowDetail(
+      'classic_catalogue',
+      JSON.stringify({ id: cardId }),
+    );
+    expect(detail.images).toEqual([{ name: scryfallNormalCard.name, url }]);
+  });
+  it('should find the image of the associated face when viewing an imported card', async () => {
+    const setId = randomUUID();
+    const sets = db.getRepository(SetEntity);
+    await sets.insert({
+      id: setId,
+      code: setId.slice(0, 8),
+      name: 'Preview test set',
+      cardCount: 1,
+      setType: SetType.Masters,
+      scryfallUri: '',
+      iconSVGuri: '',
+    });
+    const card = scryfallAnyCardToCard({
+      ...scryfallNormalCard,
+      id: randomUUID(),
+      set_id: setId,
+    });
+    try {
+      await db.getRepository(CardEntity).save(card);
+
+      const detail = await repository.rowDetail(
+        'card',
+        JSON.stringify({ id: card.id }),
+      );
+      expect(detail.data.name).toBe(card.name);
+      expect(detail.images).toEqual([
+        { name: card.name, url: scryfallNormalCard.image_uris?.normal },
+      ]);
+    } finally {
+      await sets.delete(setId);
+      const imageId = card.cardFaces[0].imageUris.id;
+      if (imageId) await db.getRepository(CardImageUrisEntity).delete(imageId);
+    }
   });
   it('should search catalogue names literally when the query contains wildcard characters', async () => {
     await db

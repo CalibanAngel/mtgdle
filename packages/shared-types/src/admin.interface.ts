@@ -45,6 +45,14 @@ export interface AdminRows {
   columns: AdminColumn[];
   rows: Record<string, unknown>[];
 }
+export interface AdminCardImage {
+  name: string | null;
+  url: string;
+}
+export interface AdminRow {
+  data: Record<string, unknown>;
+  images: AdminCardImage[];
+}
 export interface AdminDay {
   day: string;
   sessions: number;

@@ -20,7 +20,9 @@ import type {
   AdminSession,
   AdminJob,
   AdminColumn,
+  AdminCardImage,
   AdminTable,
+  AdminRow,
   AdminRows,
   AdminDay,
   AdminStatistics,
@@ -99,7 +101,11 @@ export class AdminRowsDto implements AdminRows {
   })
   rows: Record<string, unknown>[];
 }
-export class AdminRowDto {
+export class AdminCardImageDto implements AdminCardImage {
+  @ApiProperty({ type: String, nullable: true }) name: string | null;
+  @ApiProperty({ format: 'uri' }) url: string;
+}
+export class AdminRowDto implements AdminRow {
   @ApiProperty({
     type: 'object',
     additionalProperties: true,
@@ -107,6 +113,7 @@ export class AdminRowDto {
       'One read-only application record; no SQL commands or writes are accepted.',
   })
   data: Record<string, unknown>;
+  @ApiProperty({ type: [AdminCardImageDto] }) images: AdminCardImageDto[];
 }
 export class AdminDayDto implements AdminDay {
   @ApiProperty({ format: 'date' }) day: string;
