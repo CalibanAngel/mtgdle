@@ -1,8 +1,90 @@
+import { Logger } from '@nestjs/common';
 import {
   hasActivated,
   standard,
   toClassicCard,
 } from '../../packages/api/src/models/classic-catalogue/classic-catalogue.mapper';
+import { ClassicCatalogueService } from '../../packages/api/src/models/classic-catalogue/classic-catalogue.service';
+
+describe('Classic catalogue selection', () => {
+  it('should combine curated cards, manual additions and top staples when preparing the catalogue', async () => {
+    const repository = {
+      manualNames: jest.fn().mockResolvedValue(['My manual card']),
+      refresh: jest.fn(),
+    };
+    const printing = {
+      layout: 'normal',
+      lang: 'en',
+      games: ['paper'],
+      released_at: '2000-01-01',
+      set_name: 'Example Set',
+      type_line: 'Instant',
+      rarity: 'rare',
+      image_uris: { normal: '/card.jpg' },
+    };
+    const card = (name: string, edhrec_rank?: number) => ({
+      ...printing,
+      name,
+      id: name,
+      oracle_id: name,
+      edhrec_rank,
+    });
+    const bulk = {
+      importCardsFromFile: jest.fn(async (_local, onBatch) => {
+        await onBatch([
+          card('Black Lotus', 1),
+          card('My manual card', 999),
+          card('Ranked staple', 200),
+          card('Outside the cutoff', 201),
+          {
+            ...card('Ms. Bumbleflower'),
+            full_art: true,
+            border_color: 'borderless',
+          },
+          {
+            ...card("Erayo, Soratami Ascendant // Erayo's Essence"),
+            layout: 'flip',
+            cmc: 2,
+            card_faces: [
+              {
+                name: 'Erayo, Soratami Ascendant',
+                type_line: 'Legendary Creature — Moonfolk Monk',
+                oracle_text: 'Flying',
+              },
+            ],
+          },
+        ]);
+      }),
+    };
+    const warnings = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      const service = new ClassicCatalogueService(
+        repository as never,
+        bulk as never,
+      );
+      await expect(service.prepare()).resolves.toMatchObject({ cards: 5 });
+      expect(repository.refresh.mock.calls[0][0]).toMatchObject([
+        { name: 'Black Lotus' },
+        { name: 'My manual card' },
+        { name: 'Ranked staple' },
+        { name: 'Ms. Bumbleflower', previewImage: '/card.jpg' },
+        {
+          name: 'Erayo, Soratami Ascendant',
+          mana: 2,
+          types: ['Creature'],
+          oracleText: 'Flying',
+        },
+      ]);
+      expect(warnings).toHaveBeenCalledWith(
+        expect.stringContaining('Fire Lord Azula'),
+      );
+    } finally {
+      warnings.mockRestore();
+    }
+  });
+});
 
 describe('Classic catalogue eligibility', () => {
   it('should use the standard printing rarity when an earlier promo has a different rarity', () => {

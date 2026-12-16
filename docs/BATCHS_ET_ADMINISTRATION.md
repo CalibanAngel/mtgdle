@@ -4,15 +4,17 @@
 
 Le métier appartient à l'API Nest, en TypeScript. Le CLI n'ouvre aucun serveur HTTP : `NestFactory.createApplicationContext(BatchModule)` charge la configuration, le DataSource et les services injectés, exécute le traitement puis ferme les connexions. Les tâches planifiées de l'API web ne sont pas chargées.
 
-| Commande | Service utilisé | Effet |
-| --- | --- | --- |
-| `database:sync` | DataSource configuré par l'API | Crée ou actualise le schéma de développement à partir de tous les modèles TypeORM enregistrés. |
-| `scryfall:download` | `ScryfallBulkDataService` et son DAO | Télécharge le snapshot vers le chemin configuré. Conversion JSONL/gzip en streaming ; remplace le fichier seulement après succès. |
-| `scryfall:import` | `BulkApiService.importAll` | Exécute le même import que la route HTTP existante, depuis le snapshot local. |
-| `classic:prepare` | `ClassicCatalogueService.prepare` | Prépare le catalogue et enrichit les médias des défis existants en conservant les réponses et les parties. |
-| `admin:password` | Dérivation scrypt partagée avec l’authentification Nest | Lit un mot de passe sur l’entrée standard et affiche uniquement sa configuration hashée. |
+| Commande            | Service utilisé                                         | Effet                                                                                                                                              |
+| ------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `database:sync`     | DataSource configuré par l'API                          | Crée ou actualise le schéma de développement à partir de tous les modèles TypeORM enregistrés.                                                     |
+| `scryfall:download` | `ScryfallBulkDataService` et son DAO                    | Télécharge le snapshot vers le chemin configuré. Conversion JSONL/gzip en streaming ; remplace le fichier seulement après succès.                  |
+| `scryfall:import`   | `BulkApiService.importAll`                              | Exécute le même import que la route HTTP existante, depuis le snapshot local.                                                                      |
+| `classic:prepare`   | `ClassicCatalogueService.prepare`                       | Remplace le catalogue des prochains défis et enrichit les médias des défis existants sans changer leurs choix, leurs réponses ni leur progression. |
+| `admin:password`    | Dérivation scrypt partagée avec l’authentification Nest | Lit un mot de passe sur l’entrée standard et affiche uniquement sa configuration hashée.                                                           |
 
 `classic:prepare --check` parcourt les données sans écrire. La préparation du catalogue ne modifie jamais le schéma.
+
+Le catalogue Classique combine les cartes de rang EDHREC ≤ 200 dans le snapshot Scryfall, les ajouts manuels enregistrés en base et les noms du [fichier de sélection](../packages/api/src/models/classic-catalogue/classic-catalogue-selection.ts). Pour ajouter une carte au fichier, utiliser le nom anglais exact de Scryfall, compiler l’API, lancer `classic:prepare --check`, puis `classic:prepare`. Le batch signale les ajouts manuels sans impression admissible. Il privilégie les impressions standard anglaises papier. Une carte ajoutée manuellement peut utiliser une autre impression papier anglaise si aucune impression standard n’est disponible. Pour une carte à retourner sur la même face, comme Erayo, la comparaison et le texte de règles utilisent la moitié principale.
 
 Les modèles Classic suivent la même architecture que les autres modèles : classes TypeScript, `EntitySchema`, repositories et services Nest. `ClassicCatalogueRepository` porte les lectures et écritures du catalogue ; `ClassicRepository` porte les transactions, les accès aux défis et les verrous sur les progressions. Aucun SQL n'est écrit dans les services Classic.
 

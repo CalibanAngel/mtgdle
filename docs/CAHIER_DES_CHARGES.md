@@ -18,9 +18,8 @@ Les comptes utilisateurs, classements, archives jouables et mode « texte de car
 
 ### Catalogue et défi quotidien
 
-- Conserver au départ le périmètre actuel : cartes de layout `normal`, issues des éditions `expansion`, `core`, `commander` et `masters`.
-- Constituer le catalogue jouable à partir des cartes importées : sélection automatique de rang EDHREC inférieur ou égal à 500, complétée par une sélection manuelle. Le rang mesure ici une popularité orientée Commander ; ce choix pourra évoluer selon le public.
-- Une carte logique ne doit apparaître qu’une fois dans la recherche, toutes impressions confondues. La miniature du mode classique représente son premier artwork standard. La première édition et la période de parution décrivent sa première sortie historique, même si une variante spéciale l’a précédé.
+- Sélectionner les cartes anglaises papier de rang EDHREC inférieur ou égal à 200 dans le snapshot Scryfall. Compléter ce socle avec les ajouts manuels, dont le Power Nine, les commandants populaires et les cartes bannies en Commander. La sélection automatique utilise le layout `normal`. Les ajouts manuels peuvent aussi inclure les cartes de layout `flip`.
+- Une carte logique ne doit apparaître qu’une fois dans la recherche, toutes impressions confondues. Sa miniature représente sa première illustration standard ou, pour un ajout manuel sans impression standard, sa première impression papier anglaise avec une image admissible. La première édition et la période de parution décrivent sa première sortie historique, même si une variante spéciale l’a précédé.
 - Tirer une réponse commune par jour. Proposition : renouvellement à minuit dans le fuseau `Europe/Paris`, avec date et heure du prochain défi renvoyées par le serveur.
 - Ne pas retirer une carte du catalogue au milieu d’un défi. Éviter les répétitions récentes ; la fenêtre d’exclusion reste à définir selon la taille du catalogue.
 
