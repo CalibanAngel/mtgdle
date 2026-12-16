@@ -38,6 +38,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
   };
   const bulk = { importCardsFromFile: jest.fn() };
   let catalogue: ClassicCatalogueService;
+
   beforeAll(async () => {
     if (
       !database ||
@@ -46,6 +47,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
     ) {
       throw new Error('Refusing to use a non-test database.');
     }
+
     db = await new DataSource({
       type: 'postgres',
       host: process.env.DATABASE_HOST,
@@ -58,6 +60,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
     }).initialize();
     await db.synchronize();
     const repository = new ClassicCatalogueRepository(db);
+
     jest.spyOn(repository, 'manualNames').mockResolvedValue([printing.name]);
     catalogue = new ClassicCatalogueService(repository, bulk as never);
   });
@@ -87,6 +90,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
   it('should preserve the answer, criteria and progress when catalogue media are refreshed', async () => {
     await expect(catalogue.prepare()).resolves.toMatchObject({ cards: 1 });
     const [daily] = await db.query('SELECT answer_id,cards FROM classic_daily');
+
     expect(daily.answer_id).toBe(oracleId);
     expect(daily.cards[0]).toMatchObject({
       mana: 9,
@@ -96,6 +100,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
     const [progress] = await db.query(
       'SELECT status,guesses FROM classic_progress',
     );
+
     expect(progress).toMatchObject({
       status: 'won',
       guesses: [{ requestId: 'original' }],
@@ -111,6 +116,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
   it('should remove cards from future challenges when they leave the catalogue', async () => {
     await catalogue.prepare();
     const newId = randomUUID();
+
     bulk.importCardsFromFile.mockImplementation(async (_local, callback) => {
       await callback([
         { ...printing, oracle_id: newId, name: 'New Staple', edhrec_rank: 1 },
@@ -124,6 +130,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
     ]);
 
     const [daily] = await db.query('SELECT answer_id,cards FROM classic_daily');
+
     expect(daily.answer_id).toBe(oracleId);
     expect(daily.cards.map((card: { id: string }) => card.id)).toEqual([
       oracleId,

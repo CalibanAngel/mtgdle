@@ -54,6 +54,7 @@ const test = base.extend<{ server: State }>({
       pages: [],
       expired: false,
     };
+
     await context.route('**/api/admin/**', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -64,27 +65,33 @@ const test = base.extend<{ server: State }>({
         username: state.authenticated ? 'admin' : null,
         expiresAt: state.authenticated ? '2099-01-01T00:00:00Z' : null,
       });
+
       if (path === 'auth/session') return route.fulfill({ json: session() });
+
       if (path === 'auth/login') {
         if (request.postDataJSON().password !== 'test-password-only')
           return route.fulfill({
             status: 401,
             json: { message: 'Identifiants incorrects.' },
           });
+
         state.authenticated = true;
 
         return route.fulfill({ json: session() });
       }
+
       if (path === 'auth/logout') {
         state.authenticated = false;
 
         return route.fulfill({ status: 204 });
       }
+
       if (!state.authenticated || state.expired)
         return route.fulfill({
           status: 401,
           json: { message: 'Session expirée.' },
         });
+
       if (path === 'health')
         return route.fulfill({
           json: {
@@ -93,11 +100,14 @@ const test = base.extend<{ server: State }>({
             checkedAt: new Date().toISOString(),
           },
         });
+
       if (path === 'statistics') return route.fulfill({ json: stats });
+
       if (path === 'database')
         return route.fulfill({
           json: [table, { ...table, name: 'card', label: 'Cartes' }],
         });
+
       if (path.endsWith('/rows')) {
         state.pages.push(url.pathname + url.search);
         const page = Number(url.searchParams.get('page') || 1);
@@ -119,6 +129,7 @@ const test = base.extend<{ server: State }>({
           },
         });
       }
+
       if (path.endsWith('/row'))
         return route.fulfill({
           json: {
@@ -132,6 +143,7 @@ const test = base.extend<{ server: State }>({
             images: [{ name: 'Path to Exile', url: previewUrl }],
           },
         });
+
       if (path === 'jobs' && request.method() === 'POST') {
         state.mutations.push(request.postDataJSON());
         const job: AdminJob = {
@@ -143,10 +155,12 @@ const test = base.extend<{ server: State }>({
           result: null,
           error: null,
         };
+
         state.jobs.unshift(job);
 
         return route.fulfill({ status: 201, json: job });
       }
+
       if (path === 'jobs') return route.fulfill({ json: state.jobs });
 
       return route.fulfill({ status: 404, json: {} });
@@ -218,8 +232,10 @@ test('should search paginate and inspect rows when the read-only explorer is ope
     .click();
   await expect(page.getByText('Carte page 1', { exact: true })).toBeVisible();
   const picker = page.getByRole('combobox', { name: 'Table', exact: true });
+
   if (await picker.isVisible()) await picker.selectOption('card');
   else await page.getByRole('button', { name: /^Cartes card/ }).click();
+
   await expect(
     page.getByRole('heading', { name: 'Cartes', exact: true }),
   ).toBeVisible();
@@ -228,8 +244,10 @@ test('should search paginate and inspect rows when the read-only explorer is ope
       server.pages.some((query) => query.includes('/database/card/rows')),
     )
     .toBe(true);
+
   if (await picker.isVisible()) await picker.selectOption('classic_catalogue');
   else await page.getByRole('button', { name: /^Catalogue Classic/ }).click();
+
   await expect(
     page.getByRole('heading', { name: 'Catalogue Classic', exact: true }),
   ).toBeVisible();
@@ -298,6 +316,7 @@ test('should show a card preview alongside its JSON when its detail opens', asyn
 
   const detail = page.getByRole('dialog');
   const image = detail.getByRole('img', { name: 'Path to Exile' });
+
   await expect(image).toBeVisible();
   await expect
     .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))

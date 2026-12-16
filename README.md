@@ -24,7 +24,7 @@ Ouvrir une nouvelle session Codex dans le dépôt pour charger les skills. Le gr
 
 Les skills `$mtgdle-commit`, `$mtgdle-pr` et `$mtgdle-test` guident la préparation des commits, des pull requests et des vérifications du projet.
 
-Sur les pull requests, les pushes sur `master` et les lancements manuels, les tests, ESLint et SkillSpector font partie de la même matrice de jobs et tournent en parallèle. ESLint vérifie les fichiers TypeScript modifiés dans l’API et le front. Au premier échec, GitHub Actions annule les contrôles encore en cours ou en attente. Graphify et le build Docker attendent la réussite de la matrice, et la publication attend le build Docker.
+Sur les pull requests, les pushes sur `master` et les lancements manuels, les tests, ESLint et SkillSpector font partie de la même matrice de jobs et tournent en parallèle. ESLint vérifie les fichiers TypeScript modifiés dans l’API et le front et applique la même règle d’espacement aux tests Jest et Playwright modifiés. Au premier échec, GitHub Actions annule les contrôles encore en cours ou en attente. Graphify et le build Docker attendent la réussite de la matrice, et la publication attend le build Docker.
 
 Sur les autres pushes, seul le contrôle SkillSpector est planifié. Le scan statique s’exécute si `.agents/skills/`, le workflow CI ou les dépendances des outils ont changé. Il s’exécute aussi lors d’un lancement manuel ou quand la comparaison Git est indisponible. [Workflow CI](.github/workflows/ci.yml)
 

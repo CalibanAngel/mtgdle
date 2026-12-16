@@ -27,6 +27,7 @@ describe('Administrator portal authentication', () => {
     'X-Forwarded-Proto': 'https',
     'X-Admin-Request': 'true',
   };
+
   beforeAll(async () => {
     hash = await hashAdminPassword(password);
   });
@@ -62,6 +63,7 @@ describe('Administrator portal authentication', () => {
         },
       ],
     }).compile();
+
     app = module.createNestApplication();
     app.getHttpAdapter().getInstance().set('trust proxy', 'loopback');
     await app.init();
@@ -94,6 +96,7 @@ describe('Administrator portal authentication', () => {
       .set(headers)
       .send({ username: 'admin', password })
       .expect(200);
+
     expect(result.headers['set-cookie'][0]).toMatch(/HttpOnly/);
     expect(result.headers['set-cookie'][0]).toMatch(/Secure/);
     expect(result.headers['set-cookie'][0]).toMatch(/SameSite=Strict/);
@@ -136,6 +139,7 @@ describe('Administrator portal authentication', () => {
         .set(headers)
         .send({ username: 'admin', password: 'incorrect' })
         .expect(401);
+
     await request(app.getHttpServer())
       .post('/admin/auth/login')
       .set(headers)
@@ -153,6 +157,7 @@ describe('Administrator portal authentication', () => {
     const response = await request(app.getHttpServer())
       .get('/admin/auth/session')
       .expect(200);
+
     expect(response.body).toMatchObject({
       configured: false,
       authenticated: false,
@@ -160,7 +165,9 @@ describe('Administrator portal authentication', () => {
   });
   it('should refuse the login when production receives an unencrypted request', async () => {
     const previous = process.env.NODE_ENV;
+
     process.env.NODE_ENV = 'production';
+
     try {
       await request(app.getHttpServer())
         .post('/admin/auth/login')
@@ -179,6 +186,7 @@ describe('Administrator portal authentication', () => {
   });
   it('should revoke the session when the administrator logs out', async () => {
     const cookie = await login();
+
     await request(app.getHttpServer())
       .post('/admin/auth/logout')
       .set(headers)
@@ -192,6 +200,7 @@ describe('Administrator portal authentication', () => {
   });
   it('should expire the session when its eight-hour lifetime is exceeded', async () => {
     const cookie = await login();
+
     jest
       .spyOn(Date, 'now')
       .mockReturnValue(Date.now() + 8 * 60 * 60 * 1000 + 1);
@@ -220,6 +229,7 @@ describe('Administrator portal authentication', () => {
   });
   it('should validate a mutation when the session and origin are valid', async () => {
     const cookie = await login();
+
     await request(app.getHttpServer())
       .post('/admin/jobs')
       .set(headers)
@@ -238,6 +248,7 @@ describe('Administrator portal authentication', () => {
   });
   it('should reject invalid bounds when the explorer query exceeds its limits', async () => {
     const cookie = await login();
+
     await request(app.getHttpServer())
       .get('/admin/database/card/rows?pageSize=1000')
       .set('Cookie', cookie)

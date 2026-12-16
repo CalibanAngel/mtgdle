@@ -4,6 +4,7 @@ describe('Administrative jobs', () => {
   const prepare = jest.fn();
   const importer = jest.fn();
   let service: AdminService;
+
   beforeEach(() => {
     prepare.mockReset();
     importer.mockReset();
@@ -20,6 +21,7 @@ describe('Administrative jobs', () => {
   });
 
   const finished = () => new Promise((resolve) => setImmediate(resolve));
+
   it('should reuse the catalogue service in check mode when a verification job runs', async () => {
     prepare.mockResolvedValue({ cards: 42, selectedNames: 50 });
     expect(service.start({ operation: 'catalogue:check' }).status).toBe(
@@ -35,6 +37,7 @@ describe('Administrative jobs', () => {
   });
   it('should prevent a second job when another operation is running', async () => {
     let resolve: (value: object) => void;
+
     prepare.mockReturnValue(
       new Promise((done) => {
         resolve = done;
@@ -51,6 +54,7 @@ describe('Administrative jobs', () => {
   });
   it('should retain a safe error message when an existing service fails', async () => {
     const logger = jest.spyOn(console, 'error').mockImplementation(() => {});
+
     prepare.mockRejectedValue(new Error('private-database-detail'));
     service.start({ operation: 'catalogue:prepare' });
     await finished();

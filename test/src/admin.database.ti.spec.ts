@@ -26,6 +26,7 @@ integration('Administrator read-only database repository', () => {
   let repository: AdminRepository;
   const session = randomUUID();
   const cardId = randomUUID();
+
   beforeAll(async () => {
     if (
       !database ||
@@ -33,6 +34,7 @@ integration('Administrator read-only database repository', () => {
       database === process.env.DATABASE_NAME
     )
       throw new Error('Refusing to use a non-test database.');
+
     db = await new DataSource({
       type: 'postgres',
       host: process.env.DATABASE_HOST,
@@ -93,8 +95,10 @@ integration('Administrator read-only database repository', () => {
   });
 
   const options = { page: 1, pageSize: 20, q: '', order: 'ASC' as const };
+
   it('should aggregate sessions separately from players when some visitors have no guesses', async () => {
     const stats = await repository.statistics('2026-11-01', '2026-11-30');
+
     expect(stats.days).toEqual([
       expect.objectContaining({
         sessions: 3,
@@ -119,23 +123,27 @@ integration('Administrator read-only database repository', () => {
       pageSize: 1,
       page: 2,
     });
+
     expect(first.total).toBe(3);
     expect(first.rows).toHaveLength(1);
     expect(first.rows[0].sessionId).not.toBe(second.rows[0].sessionId);
   });
   it('should return complete JSON only in the detail when a value exceeds the preview size', async () => {
     const rows = await repository.rows('classic_catalogue', options);
+
     expect(String(rows.rows[0].data).length).toBeLessThan(250);
     const detail = await repository.row(
       'classic_catalogue',
       JSON.stringify({ id: cardId }),
     );
+
     expect((detail.data as { oracleText: string }).oracleText).toHaveLength(
       2000,
     );
   });
   it('should return a Scryfall preview when the Classic card has image metadata', async () => {
     const url = scryfallNormalCard.image_uris?.normal;
+
     await db.getRepository(ClassicCatalogueEntity).update(cardId, {
       data: {
         name: scryfallNormalCard.name,
@@ -148,11 +156,13 @@ integration('Administrator read-only database repository', () => {
       'classic_catalogue',
       JSON.stringify({ id: cardId }),
     );
+
     expect(detail.images).toEqual([{ name: scryfallNormalCard.name, url }]);
   });
   it('should find the image of the associated face when viewing an imported card', async () => {
     const setId = randomUUID();
     const sets = db.getRepository(SetEntity);
+
     await sets.insert({
       id: setId,
       code: setId.slice(0, 8),
@@ -168,6 +178,7 @@ integration('Administrator read-only database repository', () => {
       id: randomUUID(),
       set_id: setId,
     });
+
     try {
       await db.getRepository(CardEntity).save(card);
 
@@ -175,6 +186,7 @@ integration('Administrator read-only database repository', () => {
         'card',
         JSON.stringify({ id: card.id }),
       );
+
       expect(detail.data.name).toBe(card.name);
       expect(detail.images).toEqual([
         { name: card.name, url: scryfallNormalCard.image_uris?.normal },
@@ -182,6 +194,7 @@ integration('Administrator read-only database repository', () => {
     } finally {
       await sets.delete(setId);
       const imageId = card.cardFaces[0].imageUris.id;
+
       if (imageId) await db.getRepository(CardImageUrisEntity).delete(imageId);
     }
   });
@@ -227,6 +240,7 @@ integration('Administrator read-only database repository', () => {
   });
   it('should list only the allowlisted application tables when metadata is requested', async () => {
     const tables = await repository.tables();
+
     expect(tables).toHaveLength(10);
     expect(
       tables.find((table) => table.name === 'classic_progress')?.count,
@@ -239,6 +253,7 @@ integration('Administrator read-only database repository', () => {
         ...options,
         pageSize: 1,
       });
+
       expect(result.columns.map((column) => column.name)).toEqual(
         table.columns.map((column) => column.name),
       );

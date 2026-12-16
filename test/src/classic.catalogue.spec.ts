@@ -59,11 +59,13 @@ describe('Classic catalogue selection', () => {
     const warnings = jest
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
+
     try {
       const service = new ClassicCatalogueService(
         repository as never,
         bulk as never,
       );
+
       await expect(service.prepare()).resolves.toMatchObject({ cards: 5 });
       expect(repository.refresh.mock.calls[0][0]).toMatchObject([
         { name: 'Black Lotus' },
@@ -99,6 +101,7 @@ describe('Classic catalogue eligibility', () => {
       rarity: 'uncommon',
       image_uris: { small: '/mbs-small.jpg', normal: '/mbs-normal.jpg' },
     };
+
     expect(toClassicCard('oracle-id', promo, standardPrinting)).toMatchObject({
       rarity: 'uncommon',
       image: '/mbs-small.jpg',
