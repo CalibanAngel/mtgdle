@@ -94,14 +94,18 @@ jobs:
           git diff --no-renames --name-only --diff-filter=AMT -z "$base" HEAD -- \
             ':(glob)packages/api/src/**/*.ts' \
             ':(glob)packages/front/src/**/*.ts' \
-            ':(glob)packages/front/src/**/*.tsx' > "$RUNNER_TEMP/lint-files"
+            ':(glob)packages/front/src/**/*.tsx' \
+            ':(glob)test/**/*.ts' \
+            ':(glob)test/**/*.tsx' > "$RUNNER_TEMP/lint-files"
 
           api_files=()
           front_files=()
+          test_files=()
           while IFS= read -r -d '' file; do
             case "$file" in
               packages/api/*) api_files+=("${file#packages/api/}") ;;
               packages/front/*) front_files+=("${file#packages/front/}") ;;
+              test/*) test_files+=("$file") ;;
             esac
           done < "$RUNNER_TEMP/lint-files"
 
@@ -110,6 +114,9 @@ jobs:
           fi
           if (( ${#front_files[@]} )); then
             (cd packages/front && bunx --no-install eslint -- "${front_files[@]}")
+          fi
+          if (( ${#test_files[@]} )); then
+            bunx --no-install eslint --config test/eslint.config.mjs -- "${test_files[@]}"
           fi
       - name: Detect changes to skills
         if: matrix.check == 'skillspector'

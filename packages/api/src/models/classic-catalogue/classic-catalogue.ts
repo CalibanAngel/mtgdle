@@ -21,14 +21,15 @@ export class ClassicCataloguePreparation {
   @ApiProperty({
     description: 'Number of eligible logical cards prepared from the snapshot.',
     minimum: 1,
-    example: 474,
+    example: 252,
   })
   cards: number;
 
   @ApiProperty({
-    description: 'Number of playable card names considered for preparation.',
+    description:
+      'Number of manual and EDHREC card names considered for preparation.',
     minimum: 1,
-    example: 474,
+    example: 253,
   })
   selectedNames: number;
 }

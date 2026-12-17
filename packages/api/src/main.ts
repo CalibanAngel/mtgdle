@@ -18,6 +18,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: new ConsoleLogger(),
   });
+
   if (process.env.TRUSTED_PROXY_IP) {
     app.set('trust proxy', process.env.TRUSTED_PROXY_IP);
   } else if (process.env.TRUST_LOCAL_PROXY === 'true') {
@@ -28,6 +29,11 @@ async function bootstrap() {
     .setTitle('Mtgdle')
     .setDescription('The mtgdle API description')
     .setVersion('1.0')
+    .addCookieAuth(
+      'mtgdle_admin',
+      { type: 'apiKey', in: 'cookie' },
+      'admin-session',
+    )
     .addBearerAuth(
       {
         type: 'http',

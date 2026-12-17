@@ -1,11 +1,18 @@
 import { DataSource } from 'typeorm';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import dotenv from 'dotenv';
 import { ClassicCatalogueService } from '../../packages/api/src/models/classic-catalogue/classic-catalogue.service';
 import { ClassicEntities } from '../../packages/api/src/infrastructure/database/entities';
 import { ClassicCatalogueRepository } from '../../packages/api/src/models/classic-catalogue/classic-catalogue.repository';
 
+dotenv.config({ path: path.resolve('.env') });
+
+dotenv.config({ path: path.resolve('packages/api/.env') });
+
 const database = process.env.CLASSIC_TEST_DATABASE;
 const integration = database ? describe : describe.skip;
+
 integration('Catalogue preparation with PostgreSQL', () => {
   let db: DataSource;
   const oracleId = randomUUID();
@@ -31,6 +38,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
   };
   const bulk = { importCardsFromFile: jest.fn() };
   let catalogue: ClassicCatalogueService;
+
   beforeAll(async () => {
     if (
       !database ||
@@ -39,6 +47,7 @@ integration('Catalogue preparation with PostgreSQL', () => {
     ) {
       throw new Error('Refusing to use a non-test database.');
     }
+
     db = await new DataSource({
       type: 'postgres',
       host: process.env.DATABASE_HOST,
@@ -51,7 +60,8 @@ integration('Catalogue preparation with PostgreSQL', () => {
     }).initialize();
     await db.synchronize();
     const repository = new ClassicCatalogueRepository(db);
-    jest.spyOn(repository, 'selectedNames').mockResolvedValue([printing.name]);
+
+    jest.spyOn(repository, 'manualNames').mockResolvedValue([printing.name]);
     catalogue = new ClassicCatalogueService(repository, bulk as never);
   });
   afterAll(async () => {
@@ -80,14 +90,17 @@ integration('Catalogue preparation with PostgreSQL', () => {
   it('should preserve the answer, criteria and progress when catalogue media are refreshed', async () => {
     await expect(catalogue.prepare()).resolves.toMatchObject({ cards: 1 });
     const [daily] = await db.query('SELECT answer_id,cards FROM classic_daily');
+
     expect(daily.answer_id).toBe(oracleId);
     expect(daily.cards[0]).toMatchObject({
       mana: 9,
       previewImage: '/new-normal.jpg',
     });
+
     const [progress] = await db.query(
       'SELECT status,guesses FROM classic_progress',
     );
+
     expect(progress).toMatchObject({
       status: 'won',
       guesses: [{ requestId: 'original' }],
@@ -99,6 +112,29 @@ integration('Catalogue preparation with PostgreSQL', () => {
     expect(
       (await db.query('SELECT cards FROM classic_daily'))[0].cards[0],
     ).toEqual({ id: oracleId, name: printing.name, mana: 9 });
+  });
+  it('should remove cards from future challenges when they leave the catalogue', async () => {
+    await catalogue.prepare();
+    const newId = randomUUID();
+
+    bulk.importCardsFromFile.mockImplementation(async (_local, callback) => {
+      await callback([
+        { ...printing, oracle_id: newId, name: 'New Staple', edhrec_rank: 1 },
+      ]);
+    });
+
+    await catalogue.prepare();
+
+    expect(await db.query('SELECT id FROM classic_catalogue')).toEqual([
+      { id: newId },
+    ]);
+
+    const [daily] = await db.query('SELECT answer_id,cards FROM classic_daily');
+
+    expect(daily.answer_id).toBe(oracleId);
+    expect(daily.cards.map((card: { id: string }) => card.id)).toEqual([
+      oracleId,
+    ]);
   });
   it('should preserve the existing catalogue when no eligible printing is found', async () => {
     await catalogue.prepare();
